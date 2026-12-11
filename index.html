@@ -886,12 +886,15 @@ input, textarea, select, .tab, .data-table td, .report-table td, .report-table t
             </div>
                 <div class="input-control-box">
                 <textarea id="rawInput" class="input-area" placeholder="စာရင်းသွင်းရန်..."></textarea>
-                <div style="display:flex; gap:5px;">
-                <button class="btn-submit" onclick="processInput()" style="flex:1;">Submit</button>
-                <button onclick="document.getElementById('scanInput').click()" style="background:#8e44ad; color:white; border:none; border-radius:8px; width:50px; font-size:20px; cursor:pointer;">📷 scan</button>
+                <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                <button class="btn-submit" onclick="processInput()" style="flex:1; min-width:90px;">Submit</button>
+                <button id="btnAiParse" type="button" onclick="parseMessyTextWithAI()" style="background:#0ea5e9; color:white; border:none; border-radius:8px; padding:8px 12px; font-weight:bold; font-size:14px; cursor:pointer; flex-shrink:0;" title="AI Agent ဖြင့် ရှုပ်ထွေးသော စာရင်းခွဲမည်">🤖 AI</button>
+                <button id="btnAiSettings" type="button" onclick="configureAiWorkerUrl()" style="background:#475569; color:white; border:none; border-radius:8px; width:42px; min-height:40px; font-size:16px; cursor:pointer; flex-shrink:0; position:relative; z-index:2;" title="AI Worker URL ပြင်မည်">⚙️</button>
+                <button onclick="document.getElementById('scanInput').click()" style="background:#8e44ad; color:white; border:none; border-radius:8px; width:50px; font-size:20px; cursor:pointer; flex-shrink:0;">📷 scan</button>
                 <input type="file" id="scanInput" accept="image/*" style="display:none;" onchange="scanImage(this)">
-                <button id="btnVoice" class="btn-submit" style="background:#e67e22; width:60px; font-size:20px;">🎤</button>
+                <button id="btnVoice" class="btn-submit" style="background:#e67e22; width:60px; font-size:20px; flex-shrink:0;">🎤</button>
             </div>
+            <div id="aiStatusMsg" style="display:none; margin-top:6px; padding:8px 10px; border-radius:8px; font-size:13px; background:#e0f2fe; color:#0369a1; font-weight:600;"></div>
         </div>
     </div>
 </div>
@@ -4584,28 +4587,6 @@ const CustomConfirm = {
         };
     }
 };
-async function parseMessyTextWithAI() {
-  const WORKER_URL = "https://your-2d-agent.workers.dev"; // သင့် Worker URL ထည့်ပါ
-  const field = document.getElementById("rawInput");
-  const text = field.value.trim();
-  if (!text) return alert("စာရင်း အရင်ထည့်ပါ။");
-
-  try {
-    const res = await fetch(`${WORKER_URL}/api/parse-2d`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text })
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "AI Error");
-
-    // 2d.html ရဲ့ standard format အတိုင်း rawInput ထဲ ပြန်ထည့်ပြီး processInput() ခေါ်ခြင်း
-    field.value = data.normalized_lines.join("\n");
-    processInput();
-  } catch (err) {
-    alert("AI စာရင်းခွဲရာတွင် အမှားရှိနေသည်: " + err.message);
-  }
-}
 </script>
   <div id="summaryModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:10000; justify-content:center; align-items:center;">
     
@@ -4681,5 +4662,126 @@ async function parseMessyTextWithAI() {
 
 </div>
 
+
+<div id="aiWorkerModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.65); z-index:10002; justify-content:center; align-items:center;">
+  <div style="background:white; padding:20px; border-radius:12px; width:90%; max-width:380px; box-shadow:0 10px 25px rgba(0,0,0,0.4);">
+    <h3 style="margin:0 0 10px; color:#0f172a; font-size:17px;">⚙️ AI Worker Settings</h3>
+    <p style="margin:0 0 10px; color:#475569; font-size:13px;">Cloudflare Worker URL ကို ထည့်သွင်းပါ-</p>
+    <input id="aiWorkerUrlInput" type="url" placeholder="https://super-bar-feb8.sback0065.workers.dev" style="width:100%; box-sizing:border-box; padding:10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; margin-bottom:10px;">
+    <div id="aiModalTestMsg" style="font-size:12px; margin-bottom:12px; color:#334155; min-height:16px;"></div>
+    <div style="display:flex; gap:8px;">
+      <button type="button" onclick="testAiWorkerHealth()" style="flex:1; padding:10px; background:#0ea5e9; color:white; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">စမ်းသပ်မည်</button>
+      <button type="button" onclick="saveAiWorkerUrl()" style="flex:1; padding:10px; background:#16a34a; color:white; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">သိမ်းမည်</button>
+      <button type="button" onclick="closeAiWorkerModal()" style="padding:10px 14px; background:#cbd5e1; color:#0f172a; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">ပိတ်</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function getAiWorkerUrl() {
+  return (localStorage.getItem('ai_2d_worker_url') || 'https://super-bar-feb8.sback0065.workers.dev').trim().replace(/\/+$/, '');
+}
+
+function showAiStatus(msg, isError) {
+  const el = document.getElementById('aiStatusMsg');
+  if (!el) return;
+  el.style.display = 'block';
+  el.style.background = isError ? '#fee2e2' : '#e0f2fe';
+  el.style.color = isError ? '#b91c1c' : '#0369a1';
+  el.textContent = msg;
+}
+
+function configureAiWorkerUrl() {
+  const modal = document.getElementById('aiWorkerModal');
+  const input = document.getElementById('aiWorkerUrlInput');
+  const msg = document.getElementById('aiModalTestMsg');
+  if (input) input.value = getAiWorkerUrl();
+  if (msg) msg.textContent = '';
+  if (modal) modal.style.display = 'flex';
+}
+
+function closeAiWorkerModal() {
+  const modal = document.getElementById('aiWorkerModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function saveAiWorkerUrl() {
+  const input = document.getElementById('aiWorkerUrlInput');
+  const val = input ? input.value.trim().replace(/\/+$/, '') : '';
+  if (!val) {
+    const msg = document.getElementById('aiModalTestMsg');
+    if (msg) { msg.style.color = '#b91c1c'; msg.textContent = 'URL ထည့်ပေးပါ။'; }
+    return;
+  }
+  localStorage.setItem('ai_2d_worker_url', val);
+  closeAiWorkerModal();
+  showAiStatus('✅ AI Worker URL သိမ်းဆည်းပြီးပါပြီ: ' + val, false);
+}
+
+async function testAiWorkerHealth() {
+  const input = document.getElementById('aiWorkerUrlInput');
+  const msg = document.getElementById('aiModalTestMsg');
+  const val = (input ? input.value : getAiWorkerUrl()).trim().replace(/\/+$/, '');
+  if (!val) return;
+  if (msg) { msg.style.color = '#334155'; msg.textContent = 'စစ်ဆေးနေသည်...'; }
+  try {
+    const res = await fetch(val + '/api/health');
+    const data = await res.json();
+    if (res.ok && data.ok) {
+      if (msg) { msg.style.color = '#15803d'; msg.textContent = '✅ ချိတ်ဆက်မှု အောင်မြင်ပါသည်!'; }
+    } else {
+      throw new Error(data.error || ('HTTP ' + res.status));
+    }
+  } catch (err) {
+    if (msg) { msg.style.color = '#b91c1c'; msg.textContent = '❌ မအောင်မြင်ပါ: ' + err.message; }
+  }
+}
+
+async function parseMessyTextWithAI() {
+  const field = document.getElementById('rawInput');
+  const btn = document.getElementById('btnAiParse');
+  const text = field ? field.value.trim() : '';
+  if (!text) {
+    showAiStatus('⚠️ စာရင်း အရင်ထည့်ပါ။', true);
+    return;
+  }
+
+  const workerUrl = getAiWorkerUrl();
+  const oldLabel = btn ? btn.textContent : '🤖 AI';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '⏳...';
+  }
+  showAiStatus('🤖 AI Agent ဖြင့် စာရင်းခွဲထုတ်နေသည်...', false);
+
+  try {
+    const res = await fetch(workerUrl + '/api/parse-2d', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || ('HTTP ' + res.status));
+    }
+
+    if (Array.isArray(data.normalized_lines) && data.normalized_lines.length) {
+      field.value = data.normalized_lines.join('\n');
+      field.focus();
+      const noteMsg = data.notes ? (' | မှတ်ချက်: ' + data.notes) : '';
+      showAiStatus('✅ AI ခွဲထုတ်ပြီးပါပြီ။ စစ်ဆေးပြီး Submit နှိပ်ပါ။' + noteMsg, false);
+    } else {
+      showAiStatus('⚠️ AI မှ စာရင်းခွဲထုတ်၍ မရပါ။', true);
+    }
+  } catch (err) {
+    showAiStatus('❌ AI စာရင်းခွဲရာတွင် အမှားရှိနေသည်: ' + err.message, true);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = oldLabel;
+    }
+  }
+}
+</script>
 </body>
 </html>

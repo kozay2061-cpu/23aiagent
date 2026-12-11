@@ -3221,12 +3221,19 @@ function copySplitOverLimitText() {
             if (res.ok && data.ok && Array.isArray(data.normalized_lines) && data.normalized_lines.length) {
                 inputArea.value = data.normalized_lines.join('\n');
                 inputArea.placeholder = originalPlaceholder;
+                if (data.notes) alert('ℹ️ ' + data.notes);
                 input.value = '';
                 return;
             }
-            console.warn('AI image parse failed:', data.error || res.status);
+            throw new Error(data.error || ('HTTP ' + res.status));
         } catch (aiErr) {
             console.warn('AI image parse error:', aiErr);
+            const useOld = confirm("❌ AI ဖတ်၍ မရပါ:\n" + aiErr.message + "\n\nစာအရည်အသွေးနိမ့်တဲ့ Tesseract နဲ့ ဆက်ဖတ်မလား?");
+            if (!useOld) {
+                inputArea.placeholder = originalPlaceholder;
+                input.value = '';
+                return;
+            }
         }
         inputArea.placeholder = "🚀 Tesseract ဖြင့် ပြန်ဖတ်နေသည်...";
         // ၂။ Worker မရှိသေးရင် အသစ်ဆောက်မယ် (ရှိပြီးရင် အဟောင်းပြန်သုံးမယ်)

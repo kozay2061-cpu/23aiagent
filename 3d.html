@@ -523,6 +523,11 @@
             <h3 style="margin: 0;">📜 Saved Backups</h3>
             <button onclick="document.getElementById('historyModal').style.display='none'" style="background: none; border: none; font-size: 20px; cursor: pointer;">&times;</button>
         </div>
+        <div style="display:flex; gap:8px; padding:8px 0; border-bottom:1px solid #eee;">
+            <button type="button" onclick="exportBackup3D()" style="flex:1; padding:8px; background:#27ae60; color:#fff; border:none; border-radius:6px; font-weight:bold; font-size:12px; cursor:pointer;">📤 Export (.json)</button>
+            <button type="button" onclick="document.getElementById('importFile3d').click()" style="flex:1; padding:8px; background:#2980b9; color:#fff; border:none; border-radius:6px; font-weight:bold; font-size:12px; cursor:pointer;">📥 Import (.json)</button>
+            <input type="file" id="importFile3d" accept=".json,application/json" style="display:none;" onchange="importBackup3D(this)">
+        </div>
         <div id="historyListContainer" style="flex: 1; overflow-y: auto; padding: 10px 0;"></div>
         <button onclick="document.getElementById('historyModal').style.display='none'" class="btn-modal btn-modal-cancel">Close</button>
     </div>
@@ -542,11 +547,45 @@
 
 <script>
   // Custom Confirm အတွက် Helper Function (Async/Await ဖြင့် တစ်ကြိမ်တည်း အဖြေတောင်းရန်)
+    function showCustomAlert(title, message) {
+        return new Promise((resolve) => {
+            const modal = document.getElementById('customConfirmModal');
+            const msgEl = document.getElementById('customConfirmMessage');
+            document.getElementById('customConfirmTitle').innerText = title;
+            msgEl.innerText = message;
+            msgEl.style.textAlign = 'left';
+            msgEl.style.whiteSpace = 'pre-line';
+            modal.style.display = 'flex';
+
+            const okBtn = document.getElementById('customConfirmOkBtn');
+            const cancelBtn = document.getElementById('customConfirmCancelBtn');
+            const newOkBtn = okBtn.cloneNode(true);
+            const newCancelBtn = cancelBtn.cloneNode(true);
+            okBtn.parentNode.replaceChild(newOkBtn, okBtn);
+            cancelBtn.parentNode.replaceChild(newCancelBtn, cancelBtn);
+
+            newCancelBtn.style.display = 'none';
+            newOkBtn.innerText = 'နားလည်ပါပြီ';
+            newOkBtn.style.background = '#e67e22';
+
+            newOkBtn.onclick = () => {
+                modal.style.display = 'none';
+                newCancelBtn.style.display = '';
+                newOkBtn.innerText = 'သေချာပါတယ်';
+                newOkBtn.style.background = '#e74c3c';
+                msgEl.style.textAlign = '';
+                resolve(true);
+            };
+        });
+    }
+
     function showCustomConfirm(title, message) {
         return new Promise((resolve) => {
             const modal = document.getElementById('customConfirmModal');
+            const msgEl = document.getElementById('customConfirmMessage');
             document.getElementById('customConfirmTitle').innerText = title;
-            document.getElementById('customConfirmMessage').innerText = message;
+            msgEl.innerText = message;
+            msgEl.style.textAlign = '';
             modal.style.display = 'flex';
 
             const okBtn = document.getElementById('customConfirmOkBtn');
@@ -557,6 +596,10 @@
             const newCancelBtn = cancelBtn.cloneNode(true);
             okBtn.parentNode.replaceChild(newOkBtn, okBtn);
             cancelBtn.parentNode.replaceChild(newCancelBtn, cancelBtn);
+
+            newCancelBtn.style.display = '';
+            newOkBtn.innerText = 'သေချာပါတယ်';
+            newOkBtn.style.background = '#e74c3c';
 
             newOkBtn.onclick = () => {
                 modal.style.display = 'none';
@@ -635,9 +678,14 @@
                 const transcript = event.results[lastIdx] && event.results[lastIdx][0] ? event.results[lastIdx][0].transcript : '';
                 if (transcript) {
                     const input = document.getElementById('mainInput');
-                    input.value += (input.value && !input.value.endsWith('\n') && !input.value.endsWith(' ') ? " " : "") + transcript;
+                    const converted = convertBurmeseToNumber3D(transcript);
+                    if (converted === '\n') {
+                        input.value += '\n';
+                    } else if (converted) {
+                        input.value += (input.value && !input.value.endsWith('\n') && !input.value.endsWith(' ') ? " " : "") + converted;
+                    }
                     input.scrollTop = input.scrollHeight;
-                    showAiStatus3D('🎤 ကြားရသည်: ' + transcript, false);
+                    showAiStatus3D('🎤 ကြားရသည်: ' + transcript + ' → ' + (converted === '\n' ? '[Enter]' : converted), false);
                 }
                 stopRecordingState();
             };
@@ -700,10 +748,14 @@
                     input.value += (input.value ? "\n" : "") + text;
                 }
             }).catch(() => {
-                alert("Clipboard ဖတ်ခွင့် ပိတ်ထားပါသည်။");
+                const input = document.getElementById('mainInput');
+                if (input) input.focus();
+                showAiStatus3D('⚠️ WebView တွင် Clipboard အလိုအလျောက် ဖတ်ခွင့်ပိတ်ထားပါသည်။ Input Box ကို ဖိနှိပ်ပြီး Paste လုပ်နိုင်ပါသည်။', true);
             });
         } else {
-            alert("Clipboard ကို ဖတ်၍မရပါခင်ဗျာ။");
+            const input = document.getElementById('mainInput');
+            if (input) input.focus();
+            showAiStatus3D('⚠️ Input Box ကို ဖိနှိပ်ပြီး Paste လုပ်နိုင်ပါသည်။', true);
         }
     }
 
@@ -1119,7 +1171,7 @@ function getKhwayWithPairs3D(str) {
             invalidReasons.map(r => `• ${r}`).join('\n') +
             `\n\nမှားယွင်းသော စာရင်းကို မဖယ်ထုတ်ဘဲ ချန်ထားပေးပါသည်။ ပြင်ဆင်ပြီး ပြန်ထည့်ပါ။`;
         showAiStatus3D(warnMsg, true);
-        alert(warnMsg);
+        await showCustomAlert("⚠️ မှားယွင်းနေသော စာရင်း", warnMsg);
     } else {
         input.value = '';
     }
@@ -2173,6 +2225,85 @@ async function parseAudioWithAI3D(input) {
     if (btn) { btn.disabled = false; btn.textContent = oldLabel; }
     input.value = '';
   }
+}
+</script>
+
+<script>
+function convertBurmeseToNumber3D(text) {
+  if (!text) return "";
+  text = text.toLowerCase().trim();
+  if (text.includes("ဆင်း") || text.includes("အိုကေ") || text === "ok") {
+    return "\n";
+  }
+  const replaceMap = [
+    [/တစ်သောင်း/g, "10000"], [/နှစ်သောင်း/g, "20000"], [/သုံးသောင်း/g, "30000"], [/ငါးသောင်း/g, "50000"],
+    [/တစ်ထောင်|တထောင်/g, "1000"], [/နှစ်ထောင်/g, "2000"], [/သုံးထောင်/g, "3000"], [/လေးထောင်/g, "4000"],
+    [/ငါးထောင်/g, "5000"], [/ခြောက်ထောင်/g, "6000"], [/ခုနစ်ထောင်/g, "7000"], [/ရှစ်ထောင်/g, "8000"], [/ကိုးထောင်/g, "9000"],
+    [/တစ်ရာ|တရာ/g, "100"], [/နှစ်ရာ/g, "200"], [/သုံးရာ/g, "300"], [/လေးရာ/g, "400"],
+    [/ငါးရာ/g, "500"], [/ခြောက်ရာ/g, "600"], [/ခုနစ်ရာ/g, "700"], [/ရှစ်ရာ/g, "800"], [/ကိုးရာ/g, "900"],
+    [/ငါးဆယ်/g, "50"], [/နှစ်ဆယ့်ငါး|နှစ်ဆယ့်ငါး/g, "25"],
+    [/ခွေပူး/g, " kp "], [/ခွေ/g, " k "], [/အာ|ပတ်လည်|ပြန်/g, " r "], [/ဒဲ့/g, " "],
+    [/သုည|၀/g, "0"], [/တစ်|၁/g, "1"], [/နှစ်|၂/g, "2"], [/သုံး|၃/g, "3"], [/လေး|၄/g, "4"],
+    [/ငါး|၅/g, "5"], [/ခြောက်|၆/g, "6"], [/ခုနစ်|ခုနှစ်|၇/g, "7"], [/ရှစ်|၈/g, "8"], [/ကိုး|၉/g, "9"]
+  ];
+  let out = text;
+  for (const [re, rep] of replaceMap) {
+    out = out.replace(re, rep);
+  }
+  return out.replace(/\s+/g, " ").trim();
+}
+
+function exportBackup3D() {
+  const now = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const fileNameDate = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
+  const dataToSave = {
+    type: '3D_BACKUP',
+    date: now.toISOString(),
+    allLedgerData: typeof allLedgerData !== 'undefined' ? allLedgerData : {},
+    allHistoryBatches: typeof allHistoryBatches !== 'undefined' ? allHistoryBatches : {},
+    customers: typeof customers !== 'undefined' ? customers : [],
+    shortcuts: typeof shortcuts !== 'undefined' ? shortcuts : {},
+    backups: JSON.parse(localStorage.getItem('3dPro_Backups') || '[]')
+  };
+  const jsonStr = JSON.stringify(dataToSave);
+  if (window.AppInventor && typeof window.AppInventor.setWebViewString === 'function') {
+    window.AppInventor.setWebViewString("SAVE_3D_BACKUP:" + jsonStr);
+  }
+  const blob = new Blob([jsonStr], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `3D_Backup_${fileNameDate}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  showAiStatus3D('✅ 3D Backup ဖိုင် ထုတ်ယူပြီးပါပြီ။', false);
+}
+
+function receiveBackupData3D(jsonString) {
+  try {
+    const d = JSON.parse(jsonString);
+    if (!d || typeof d !== 'object') throw new Error('Invalid JSON');
+    if (d.allLedgerData) localStorage.setItem('3dPro_LedgerData', JSON.stringify(d.allLedgerData));
+    if (d.allHistoryBatches) localStorage.setItem('3dPro_HistoryBatches', JSON.stringify(d.allHistoryBatches));
+    if (d.customers) localStorage.setItem('3dPro_Customers', JSON.stringify(d.customers));
+    if (d.shortcuts) localStorage.setItem('3dPro_Shortcuts', JSON.stringify(d.shortcuts));
+    if (Array.isArray(d.backups)) localStorage.setItem('3dPro_Backups', JSON.stringify(d.backups));
+    alert('✅ 3D Backup ပြန်သွင်းပြီးပါပြီ! စာမျက်နှာကို ပြန်ဖွင့်ပါမည်။');
+    location.reload();
+  } catch (err) {
+    alert('❌ Backup ဖိုင် မှားယွင်းနေပါသည်: ' + err.message);
+  }
+}
+
+function importBackup3D(input) {
+  if (!input.files || !input.files[0]) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    receiveBackupData3D(e.target.result);
+    input.value = '';
+  };
+  reader.readAsText(input.files[0]);
 }
 </script>
 </body>

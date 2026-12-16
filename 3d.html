@@ -273,6 +273,7 @@
         .shortcut-item { display: flex; justify-content: space-between; align-items: center; padding: 6px; background: white; border-radius: 4px; margin-bottom: 4px; font-size: 12px; }
         .shortcut-delete-btn { color: #e74c3c; border: none; background: none; cursor: pointer; font-size: 16px; }
     </style>
+<script src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'></script>
 </head>
 <body>
 <div class="main-container">
@@ -283,7 +284,7 @@
         <button class="btn-header btn-blue" onclick="copyUserCopy()"><i class="fas fa-file-alt"></i> User</button>
         <button class="btn-header btn-red" onclick="copyATinCopy()"><i class="fas fa-share-square"></i> A Tin</button>
         <button class="btn-header btn-dark" onclick="exportImage()"><i class="fas fa-chart-bar"></i> P/L Img</button>
-        <button onclick="location.href='2d.html'" style="background-color: #4CAF50; color: white; padding: 8px 15px; border: none; border-radius: 5px; font-weight: bold; cursor: pointer;"> 2D သို့</button>
+        <button class="btn-header" onclick="location.href='2d.html'" style="background-color: #4CAF50;">👉 2D သို့</button>
 
         <div style="grid-column: 1 / -1; background: #2c3e50; color: #f1c40f; padding: 6px 12px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; font-weight: bold; border: 1px solid #f1c40f; margin-top: 2px;">
             <span style="font-size: 13px; color: #bdc3c7;">TOTAL</span>
@@ -376,6 +377,17 @@
             </div>
             <button id="enterBtn" onclick="processInput()">Enter</button>
         </div>
+        <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:6px;">
+            <button id="btnAiParse3d" type="button" onclick="parseMessyTextWithAI3D()" style="flex:1; min-width:70px; height:36px; background:#0ea5e9; color:white; border:none; border-radius:6px; font-weight:bold; font-size:13px; cursor:pointer;" title="AI ဖြင့် 3D စာရင်းခွဲမည်">🤖 AI</button>
+            <button type="button" onclick="configureAiWorkerUrl3D()" style="width:40px; height:36px; background:#475569; color:white; border:none; border-radius:6px; font-size:15px; cursor:pointer;" title="AI Worker URL ပြင်မည်">⚙️</button>
+            <button type="button" onclick="document.getElementById('scanInput3d').click()" style="width:52px; height:36px; background:#8e44ad; color:white; border:none; border-radius:6px; font-size:16px; cursor:pointer;" title="ပုံရွေးပြီး Scan ဖတ်မည်">📷</button>
+            <input type="file" id="scanInput3d" accept="image/*" style="display:none;" onchange="scanImage3D(this)">
+            <button type="button" onclick="openCameraScan3D()" style="width:46px; height:36px; background:#16a085; color:white; border:none; border-radius:6px; font-size:16px; cursor:pointer;" title="Camera ဖြင့် တိုက်ရိုက်ဖတ်">🔍</button>
+            <input type="file" id="cameraFallbackInput3d" accept="image/*" capture="environment" style="display:none;" onchange="scanImage3D(this)">
+            <button id="btnAudioFile3d" type="button" onclick="document.getElementById('audioFileInput3d').click()" style="width:46px; height:36px; background:#9b59b6; color:white; border:none; border-radius:6px; font-size:16px; cursor:pointer;" title="အသံဖိုင် (MP3/M4A/WAV/OGG) ထည့်ဖတ်မည်">🎧</button>
+            <input type="file" id="audioFileInput3d" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.webm" style="display:none;" onchange="parseAudioWithAI3D(this)">
+        </div>
+        <div id="aiStatusMsg3d" style="display:none; margin-top:6px; padding:8px 10px; border-radius:6px; font-size:12px; background:#e0f2fe; color:#0369a1; font-weight:600; white-space:pre-line;"></div>
     </div>
 
     <!-- Bottom Action Buttons -->
@@ -615,18 +627,34 @@
             recognition = new SpeechRecognition();
             recognition.continuous = false;
             recognition.interimResults = false;
-            recognition.lang = 'my-MM'; // Default Myanmar Speech
+            recognition.maxAlternatives = 1;
+            recognition.lang = 'my-MM';
 
             recognition.onresult = (event) => {
-                const transcript = event.results[0][0].transcript;
-                const input = document.getElementById('mainInput');
-                input.value += (input.value ? " " : "") + transcript;
+                const lastIdx = event.results.length - 1;
+                const transcript = event.results[lastIdx] && event.results[lastIdx][0] ? event.results[lastIdx][0].transcript : '';
+                if (transcript) {
+                    const input = document.getElementById('mainInput');
+                    input.value += (input.value && !input.value.endsWith('\n') && !input.value.endsWith(' ') ? " " : "") + transcript;
+                    input.scrollTop = input.scrollHeight;
+                    showAiStatus3D('🎤 ကြားရသည်: ' + transcript, false);
+                }
                 stopRecordingState();
             };
 
             recognition.onerror = (event) => {
-                console.warn("Speech recognition error", event.error);
+                const err = event.error;
                 stopRecordingState();
+                if (err === 'no-speech' || err === 'aborted') return;
+                if (err === 'not-allowed' || err === 'service-not-allowed') {
+                    showAiStatus3D('⚠️ Mic ခွင့်ပြုချက် မရပါ။ Browser Settings ထဲတွင် Microphone ကို Allow လုပ်ပေးပါ (HTTPS လိုအပ်ပါသည်)။', true);
+                } else if (err === 'audio-capture') {
+                    showAiStatus3D('⚠️ Microphone မတွေ့ပါ။', true);
+                } else if (err === 'network') {
+                    showAiStatus3D('⚠️ Voice စနစ်အတွက် အင်တာနက် လိုအပ်ပါသည်။', true);
+                } else {
+                    showAiStatus3D('❌ Voice Error: ' + err, true);
+                }
             };
 
             recognition.onend = () => {
@@ -637,19 +665,22 @@
 
     function toggleSpeechRecognition() {
         if (!recognition) {
-            alert("သင့် Browser သည် Voice Input ကို မထောက်ပံ့ပါခင်ဗျာ (Chrome သုံးပေးပါ)");
+            showAiStatus3D('⚠️ ဤ Browser/Device တွင် Voice Mic မထောက်ပံ့ပါ (Chrome နှင့် HTTPS ဖြင့် ဖွင့်သုံးပါ)။', true);
             return;
         }
         if (isRecording) {
-            recognition.stop();
+            try { recognition.stop(); } catch (e) {}
             stopRecordingState();
+            showAiStatus3D('🎤 Voice ပိတ်လိုက်ပါပြီ။', false);
         } else {
             try {
                 recognition.start();
                 isRecording = true;
                 document.getElementById('micBtn').classList.add('recording');
+                showAiStatus3D('🎤 နားထောင်နေပါသည်... မြန်မာလို ပြောပါ။', false);
             } catch (e) {
-                console.error(e);
+                stopRecordingState();
+                showAiStatus3D('❌ Mic ဖွင့်၍ မရပါ: ' + e.message, true);
             }
         }
     }
@@ -735,8 +766,6 @@ function getKhwayWithPairs3D(str) {
     const input = document.getElementById('mainInput');
     let val = input.value.trim();
     if (!val) return;
-    
-    input.value = '';
 
     const customerName = activeU.name;
     if (!allLedgerData[customerName]) allLedgerData[customerName] = {};
@@ -782,10 +811,16 @@ function getKhwayWithPairs3D(str) {
         return result;
     };
 
+    const failedLines = [];
+    const invalidReasons = [];
+
     for (let rawLine of processedVal.split(/\n+/)) {
+        if (!rawLine.trim()) continue;
         let engLine = myanmarToEnglishNumbers(rawLine);
         let cl = cleanInput(engLine).replace(/,/g, '').trim();
         if (!cl || cl.includes('---') || cl.toLowerCase().includes('total') || cl.includes('ဒိုင်ချုပ်')) continue;
+
+        const itemsBeforeLine = currentBatch.items.length;
 
         for (let seg of cl.replace(/\/\//g, ',').split(',')) {
             let s = seg.trim();
@@ -1061,6 +1096,13 @@ function getKhwayWithPairs3D(str) {
                 });
             }
         }
+        if (currentBatch.items.length === itemsBeforeLine) {
+            failedLines.push(rawLine);
+            let reason = !/\d/.test(cl)
+                ? 'ဂဏန်းနှင့် ငွေပမာဏ မပါဝင်ပါ'
+                : '3D ဂဏန်း (၃ လုံး) သို့မဟုတ် ငွေပမာဏ ပုံစံမမှန်ပါ';
+            invalidReasons.push(`"${rawLine.trim()}" (${reason})`);
+        }
     }
 
     if (currentBatch.items.length > 0) {
@@ -1068,6 +1110,18 @@ function getKhwayWithPairs3D(str) {
         renderHistoryLog();
         loadGrid(currentStartDigit);
         saveData();
+    }
+
+    if (failedLines.length > 0) {
+        input.value = failedLines.join('\n');
+        const warnMsg =
+            `⚠️ မှားယွင်းနေသော စာရင်း (${invalidReasons.length}) ကြောင်း တွေ့ရှိပါသည်:\n\n` +
+            invalidReasons.map(r => `• ${r}`).join('\n') +
+            `\n\nမှားယွင်းသော စာရင်းကို မဖယ်ထုတ်ဘဲ ချန်ထားပေးပါသည်။ ပြင်ဆင်ပြီး ပြန်ထည့်ပါ။`;
+        showAiStatus3D(warnMsg, true);
+        alert(warnMsg);
+    } else {
+        input.value = '';
     }
 }
 
@@ -1773,6 +1827,353 @@ function getKhwayWithPairs3D(str) {
             alert("✅ စာရင်းဟောင်းကို ပြန်ဖွင့်ပြီးပါပြီ။");
         }
     }
+</script>
+
+<div id="aiWorkerModal3d" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:99999; align-items:center; justify-content:center; padding:16px;">
+  <div style="background:#fff; width:100%; max-width:440px; border-radius:12px; padding:18px; box-shadow:0 10px 30px rgba(0,0,0,0.25);">
+    <h3 style="margin:0 0 8px 0; font-size:17px;">🤖 AI Worker URL သတ်မှတ်ရန် (3D)</h3>
+    <p style="margin:0 0 10px 0; font-size:13px; color:#555;">Cloudflare Worker URL ကို ထည့်ပါ (2D နှင့် 3D နှစ်ခုလုံးတွင် တူညီစွာ သုံးနိုင်ပါသည်)။</p>
+    <input id="aiWorkerUrlInput3d" type="text" placeholder="https://super-bar-feb8.sback0065.workers.dev" style="width:100%; box-sizing:border-box; padding:10px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px;">
+    <div id="aiModalTestMsg3d" style="margin-top:8px; font-size:12px; min-height:18px;"></div>
+    <div style="display:flex; gap:8px; margin-top:12px; justify-content:flex-end;">
+      <button type="button" onclick="testAiWorkerHealth3D()" style="background:#0284c7; color:#fff; border:none; border-radius:8px; padding:8px 12px; cursor:pointer;">စမ်းသပ်မည်</button>
+      <button type="button" onclick="closeAiWorkerModal3D()" style="background:#e2e8f0; color:#334155; border:none; border-radius:8px; padding:8px 12px; cursor:pointer;">ပိတ်မည်</button>
+      <button type="button" onclick="saveAiWorkerUrl3D()" style="background:#16a34a; color:#fff; border:none; border-radius:8px; padding:8px 14px; font-weight:bold; cursor:pointer;">သိမ်းမည်</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let ocrWorker3D = null;
+let camStream3D = null;
+
+function getAiWorkerUrl3D() {
+  return (localStorage.getItem('ai_2d_worker_url') || 'https://super-bar-feb8.sback0065.workers.dev').trim().replace(/\/+$/, '');
+}
+
+function showAiStatus3D(msg, isError) {
+  const el = document.getElementById('aiStatusMsg3d');
+  if (!el) return;
+  el.style.display = 'block';
+  el.style.background = isError ? '#fee2e2' : '#e0f2fe';
+  el.style.color = isError ? '#b91c1c' : '#0369a1';
+  el.textContent = msg;
+}
+
+function configureAiWorkerUrl3D() {
+  const modal = document.getElementById('aiWorkerModal3d');
+  const input = document.getElementById('aiWorkerUrlInput3d');
+  const msg = document.getElementById('aiModalTestMsg3d');
+  if (input) input.value = getAiWorkerUrl3D();
+  if (msg) msg.textContent = '';
+  if (modal) modal.style.display = 'flex';
+}
+
+function closeAiWorkerModal3D() {
+  const modal = document.getElementById('aiWorkerModal3d');
+  if (modal) modal.style.display = 'none';
+}
+
+function saveAiWorkerUrl3D() {
+  const input = document.getElementById('aiWorkerUrlInput3d');
+  const val = input ? input.value.trim().replace(/\/+$/, '') : '';
+  if (!val) {
+    const msg = document.getElementById('aiModalTestMsg3d');
+    if (msg) { msg.style.color = '#b91c1c'; msg.textContent = 'URL ထည့်ပေးပါ။'; }
+    return;
+  }
+  localStorage.setItem('ai_2d_worker_url', val);
+  closeAiWorkerModal3D();
+  showAiStatus3D('✅ AI Worker URL သိမ်းဆည်းပြီးပါပြီ: ' + val, false);
+}
+
+async function testAiWorkerHealth3D() {
+  const input = document.getElementById('aiWorkerUrlInput3d');
+  const msg = document.getElementById('aiModalTestMsg3d');
+  const val = (input ? input.value : getAiWorkerUrl3D()).trim().replace(/\/+$/, '');
+  if (!val) return;
+  if (msg) { msg.style.color = '#334155'; msg.textContent = 'စစ်ဆေးနေသည်...'; }
+  try {
+    const res = await fetch(val + '/api/health');
+    const data = await res.json();
+    if (res.ok && data.ok) {
+      if (msg) { msg.style.color = '#15803d'; msg.textContent = '✅ ချိတ်ဆက်မှု အောင်မြင်ပါသည်!'; }
+    } else {
+      throw new Error(data.error || ('HTTP ' + res.status));
+    }
+  } catch (err) {
+    if (msg) { msg.style.color = '#b91c1c'; msg.textContent = '❌ မအောင်မြင်ပါ: ' + err.message; }
+  }
+}
+
+function appendLines3D(field, linesText) {
+  const existing = field.value.trim();
+  field.value = existing ? (existing + '\n' + linesText) : linesText;
+  field.scrollTop = field.scrollHeight;
+}
+
+async function parseMessyTextWithAI3D() {
+  const field = document.getElementById('mainInput');
+  const btn = document.getElementById('btnAiParse3d');
+  const text = field ? field.value.trim() : '';
+  if (!text) {
+    showAiStatus3D('⚠️ စာရင်း အရင်ထည့်ပါ။', true);
+    return;
+  }
+  const oldLabel = btn ? btn.textContent : '🤖 AI';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳...'; }
+  showAiStatus3D('🤖 AI Agent ဖြင့် 3D စာရင်းခွဲထုတ်နေသည်...', false);
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 25000);
+    let res;
+    try {
+      res = await fetch(getAiWorkerUrl3D() + '/api/parse-3d', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({ text })
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+    if (Array.isArray(data.normalized_lines) && data.normalized_lines.length) {
+      field.value = data.normalized_lines.join('\n');
+      field.focus();
+      const noteMsg = data.notes ? (' | မှတ်ချက်: ' + data.notes) : '';
+      showAiStatus3D('✅ AI ခွဲထုတ်ပြီးပါပြီ။ စစ်ဆေးပြီး Enter နှိပ်ပါ။' + noteMsg, false);
+    } else {
+      showAiStatus3D('⚠️ AI မှ 3D စာရင်းခွဲထုတ်၍ မရပါ။', true);
+    }
+  } catch (err) {
+    const errText = err.name === 'AbortError' ? 'AI စစ်ဆေးချိန် ကျော်လွန်သွားပါသည် (Timeout)' : err.message;
+    showAiStatus3D('❌ AI 3D စာရင်းခွဲရာတွင် အမှားရှိနေသည်: ' + errText, true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = oldLabel; }
+  }
+}
+
+function imageToResizedCanvas3D(file, maxSide) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('ပုံဖွင့်၍ မရပါ')); };
+    img.src = url;
+  });
+}
+
+async function openCameraScan3D() {
+  closeCameraScan3D();
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    document.getElementById('cameraFallbackInput3d').click();
+    return;
+  }
+  try {
+    camStream3D = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false
+    });
+  } catch (e) {
+    document.getElementById('cameraFallbackInput3d').click();
+    return;
+  }
+  let ov = document.getElementById('camScanOverlay3d');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'camScanOverlay3d';
+    ov.style.cssText = 'position:fixed;inset:0;background:#000;z-index:10050;display:flex;flex-direction:column;';
+    ov.innerHTML =
+      '<video id="camScanVideo3d" autoplay playsinline muted style="flex:1;width:100%;min-height:0;object-fit:contain;background:#000;"></video>' +
+      '<div style="display:flex;gap:12px;padding:14px;justify-content:center;background:#111;">' +
+      '<button type="button" onclick="closeCameraScan3D()" style="padding:12px 18px;border:none;border-radius:10px;background:#555;color:#fff;font-size:16px;">ပိတ်</button>' +
+      '<button type="button" onclick="captureCameraScan3D()" style="padding:12px 28px;border:none;border-radius:10px;background:#16a085;color:#fff;font-size:18px;font-weight:bold;">📸 ရိုက်ပြီး ဖတ်မည်</button>' +
+      '</div>';
+    document.body.appendChild(ov);
+  }
+  ov.style.display = 'flex';
+  const v = document.getElementById('camScanVideo3d');
+  v.srcObject = camStream3D;
+  try { await v.play(); } catch (e) {}
+}
+
+function closeCameraScan3D() {
+  if (camStream3D) { camStream3D.getTracks().forEach(t => t.stop()); camStream3D = null; }
+  const ov = document.getElementById('camScanOverlay3d');
+  if (ov) ov.style.display = 'none';
+}
+
+function captureCameraScan3D() {
+  const v = document.getElementById('camScanVideo3d');
+  if (!v || !v.videoWidth) { alert('ကင်မရာ မအသင့်ဖြစ်သေးပါ၊ ခဏစောင့်ပါ။'); return; }
+  const c = document.createElement('canvas');
+  c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  c.toBlob(blob => {
+    closeCameraScan3D();
+    if (!blob) { alert('ပုံယူ၍ မရပါ'); return; }
+    const file = new File([blob], 'camera3d.jpg', { type: 'image/jpeg' });
+    scanImage3D({ files: [file], value: '' });
+  }, 'image/jpeg', 0.9);
+}
+
+async function runTesseractFallback3D(file, inputArea, originalPlaceholder) {
+  if (typeof Tesseract === 'undefined') {
+    showAiStatus3D('❌ Offline ဖြစ်နေသောကြောင့် Tesseract OCR ကို ဖွင့်၍ မရပါ။', true);
+    inputArea.placeholder = originalPlaceholder;
+    return;
+  }
+  try {
+    showAiStatus3D('🔍 Tesseract ဖြင့် ပုံဖတ်နေပါသည်...', false);
+    inputArea.placeholder = "🚀 Tesseract ဖြင့် ဖတ်နေသည်...";
+    if (ocrWorker3D === null) {
+      showAiStatus3D('⏳ ပထမဆုံးအကြိမ်မို့ မြန်မာစာ OCR ဖိုင် ဒေါင်းလုပ်ဆွဲနေပါသည်...', false);
+      ocrWorker3D = await Tesseract.createWorker('eng+mya', 1, {
+        logger: m => {
+          if (m.status === 'recognizing text') {
+            const p = Math.round(m.progress * 100);
+            showAiStatus3D(`👀 စာဖတ်နေသည်... ${p}%`, false);
+          }
+        }
+      });
+    }
+    const canvas = await imageToResizedCanvas3D(file, 1400);
+    const { data: { text } } = await ocrWorker3D.recognize(canvas);
+    const cleanLines = text
+      .split(/\r?\n/)
+      .map(l => l.replace(/[^0-9a-zA-Z\u1000-\u109f\s*]/g, ' ').replace(/\s+/g, ' ').trim())
+      .filter(Boolean);
+    if (cleanLines.length === 0) {
+      showAiStatus3D('⚠️ ပုံထဲတွင် စာများ မတွေ့ပါ (သို့) ပုံမရှင်းပါ။', true);
+    } else {
+      appendLines3D(inputArea, cleanLines.join('\n'));
+      showAiStatus3D('✅ Scan ဖတ်ပြီးပါပြီ။ စစ်ဆေးပြီး Enter နှိပ်ပါ။', false);
+    }
+  } catch (err) {
+    ocrWorker3D = null;
+    showAiStatus3D('❌ Scan Error: ' + err.message, true);
+  } finally {
+    inputArea.placeholder = originalPlaceholder;
+  }
+}
+
+async function scanImage3D(input) {
+  if (!input.files || !input.files[0]) return;
+  const file = input.files[0];
+  const inputArea = document.getElementById('mainInput');
+  const originalPlaceholder = inputArea.placeholder;
+  inputArea.placeholder = "🤖 AI ဖြင့် ပုံဖတ်နေသည်...";
+  showAiStatus3D('🤖 AI ဖြင့် 3D ပုံဖတ်နေပါသည်... (ခဏစောင့်ပါ)', false);
+
+  try {
+    const c = await imageToResizedCanvas3D(file, 1024);
+    const b64 = c.toDataURL('image/jpeg', 0.75).split(',')[1];
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 25000);
+    let res;
+    try {
+      res = await fetch(getAiWorkerUrl3D() + '/api/parse-3d', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({ imageBase64: b64, mimeType: 'image/jpeg' })
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+    const data = await res.json();
+    if (res.ok && data.ok && Array.isArray(data.normalized_lines) && data.normalized_lines.length) {
+      appendLines3D(inputArea, data.normalized_lines.join('\n'));
+      inputArea.placeholder = originalPlaceholder;
+      const noteMsg = data.notes ? (' | မှတ်ချက်: ' + data.notes) : '';
+      showAiStatus3D('✅ AI ဖြင့် 3D ပုံဖတ်ပြီးပါပြီ။ စစ်ဆေးပြီး Enter နှိပ်ပါ။' + noteMsg, false);
+      input.value = '';
+      return;
+    }
+    throw new Error(data.error || ('HTTP ' + res.status));
+  } catch (aiErr) {
+    inputArea.placeholder = originalPlaceholder;
+    const errText = aiErr.name === 'AbortError' ? 'AI စစ်ဆေးချိန် ကျော်လွန်သွားပါသည် (Timeout)' : aiErr.message;
+    showAiStatus3D('⚠️ AI ဖတ်၍ မရပါ: ' + errText, true);
+    if (await showCustomConfirm('AI ဖတ်၍ မရပါ', `❌ AI ဖြင့် ပုံဖတ်၍ မရပါ:\n${errText}\n\nTesseract (Offline Scan) ဖြင့် ဆက်ဖတ်မလား?`)) {
+      runTesseractFallback3D(file, inputArea, originalPlaceholder);
+    }
+  }
+  input.value = '';
+}
+
+function fileToBase643D(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = String(reader.result || '');
+      const idx = res.indexOf(',');
+      resolve(idx >= 0 ? res.slice(idx + 1) : res);
+    };
+    reader.onerror = () => reject(new Error('ဖိုင်ဖတ်၍ မရပါ'));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function parseAudioWithAI3D(input) {
+  if (!input.files || !input.files[0]) return;
+  const file = input.files[0];
+  const field = document.getElementById('mainInput');
+  const btn = document.getElementById('btnAudioFile3d');
+  if (file.size > 10 * 1024 * 1024) {
+    showAiStatus3D('⚠️ အသံဖိုင်အရွယ် 10MB ထက် ကြီးနေပါသည်။ ပိုတိုသောဖိုင် ထည့်ပေးပါ။', true);
+    input.value = '';
+    return;
+  }
+  const oldLabel = btn ? btn.textContent : '🎧';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
+  showAiStatus3D('🎧 အသံဖိုင်ကို AI ဖြင့် နားထောင်ခွဲထုတ်နေသည်... (ခဏစောင့်ပါ)', false);
+
+  try {
+    const b64 = await fileToBase643D(file);
+    const audioMimeType = file.type || 'audio/mp3';
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
+    let res;
+    try {
+      res = await fetch(getAiWorkerUrl3D() + '/api/parse-3d', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({ audioBase64: b64, audioMimeType })
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+    if (Array.isArray(data.normalized_lines) && data.normalized_lines.length) {
+      appendLines3D(field, data.normalized_lines.join('\n'));
+      field.focus();
+      const noteMsg = data.notes ? (' | မှတ်ချက်: ' + data.notes) : '';
+      showAiStatus3D('✅ အသံဖိုင် ဖတ်ပြီးပါပြီ။ စစ်ဆေးပြီး Enter နှိပ်ပါ။' + noteMsg, false);
+    } else {
+      showAiStatus3D('⚠️ အသံဖိုင်ထဲမှ 3D စာရင်းခွဲထုတ်၍ မရပါ။', true);
+    }
+  } catch (err) {
+    const errText = err.name === 'AbortError' ? 'AI စစ်ဆေးချိန် ကျော်လွန်သွားပါသည် (Timeout)' : err.message;
+    showAiStatus3D('❌ အသံဖိုင် ဖတ်ရာတွင် အမှားရှိနေသည်: ' + errText, true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = oldLabel; }
+    input.value = '';
+  }
+}
 </script>
 </body>
 </html>

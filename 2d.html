@@ -892,7 +892,9 @@ input, textarea, select, .tab, .data-table td, .report-table td, .report-table t
                 <input type="file" id="scanInput" accept="image/*" style="display:none;" onchange="scanImage(this)">
                 <button type="button" onclick="openCameraScan()" style="background:#16a085; color:white; border:none; border-radius:8px; width:50px; font-size:20px; cursor:pointer; flex-shrink:0;" title="Camera ဖြင့် တိုက်ရိုက်ဖတ်">🔍</button>
                 <input type="file" id="cameraFallbackInput" accept="image/*" capture="environment" style="display:none;" onchange="scanImage(this)">
-                <button id="btnVoice" class="btn-submit" style="background:#e67e22; width:60px; font-size:20px; flex-shrink:0;">🎤</button>
+                <button id="btnVoice" class="btn-submit" style="background:#e67e22; width:55px; font-size:20px; flex-shrink:0;" title="Mic ဖြင့် စာရင်းပြောမည်">🎤</button>
+                <button id="btnAudioFile" type="button" onclick="document.getElementById('audioFileInput').click()" style="background:#9b59b6; color:white; border:none; border-radius:8px; width:46px; font-size:20px; cursor:pointer; flex-shrink:0;" title="အသံဖိုင် (MP3/M4A/WAV/OGG) ထည့်ဖတ်မည်">🎧</button>
+                <input type="file" id="audioFileInput" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.webm" style="display:none;" onchange="parseAudioWithAI(this)">
             </div>
             <div id="aiStatusMsg" style="display:none; margin-top:6px; padding:8px 10px; border-radius:8px; font-size:13px; background:#e0f2fe; color:#0369a1; font-weight:600;"></div>
         </div>
@@ -4968,6 +4970,71 @@ async function parseMessyTextWithAI() {
     }
   }
 }
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = String(reader.result || '');
+      const idx = res.indexOf(',');
+      resolve(idx >= 0 ? res.slice(idx + 1) : res);
+    };
+    reader.onerror = () => reject(new Error('ဖိုင်ဖတ်၍ မရပါ'));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function parseAudioWithAI(input) {
+  if (!input.files || !input.files[0]) return;
+  const file = input.files[0];
+  const field = document.getElementById('rawInput');
+  const btn = document.getElementById('btnAudioFile');
+  if (file.size > 10 * 1024 * 1024) {
+    showAiStatus('⚠️ အသံဖိုင်အရွယ် 10MB ထက် ကြီးနေပါသည်။ ပိုတိုသောဖိုင် ထည့်ပေးပါ။', true);
+    input.value = '';
+    return;
+  }
+  const oldLabel = btn ? btn.textContent : '🎧';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
+  showAiStatus('🎧 အသံဖိုင်ကို AI ဖြင့် နားထောင်ခွဲထုတ်နေသည်... (ခဏစောင့်ပါ)', false);
+
+  try {
+    const b64 = await fileToBase64(file);
+    const audioMimeType = file.type || 'audio/mp3';
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
+    let res;
+    try {
+      res = await fetch(getAiWorkerUrl() + '/api/parse-2d', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({ audioBase64: b64, audioMimeType })
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || ('HTTP ' + res.status));
+    }
+    if (Array.isArray(data.normalized_lines) && data.normalized_lines.length) {
+      appendScannedLines(field, data.normalized_lines.join('\n'));
+      field.focus();
+      const noteMsg = data.notes ? (' | မှတ်ချက်: ' + data.notes) : '';
+      showAiStatus('✅ အသံဖိုင် ဖတ်ပြီးပါပြီ။ စစ်ဆေးပြီး Submit နှိပ်ပါ။' + noteMsg, false);
+    } else {
+      showAiStatus('⚠️ အသံဖိုင်ထဲမှ စာရင်းခွဲထုတ်၍ မရပါ။', true);
+    }
+  } catch (err) {
+    const errText = err.name === 'AbortError' ? 'AI စစ်ဆေးချိန် ကျော်လွန်သွားပါသည် (Timeout)' : err.message;
+    showAiStatus('❌ အသံဖိုင် ဖတ်ရာတွင် အမှားရှိနေသည်: ' + errText, true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = oldLabel; }
+    input.value = '';
+  }
+}
+
 </script>
 </body>
 </html>

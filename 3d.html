@@ -1,0 +1,1712 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>3D လည်ဂျာ (V15 Fixed)</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        /* --- CSS Section: Polished UI --- */
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', 'Pyidaungsu', sans-serif; }
+        /* --- CSS Section: ပုံ ၂ အတိုင်း အပေါ်အောက် ပုံစံပြောင်းလဲထားခြင်း --- */
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', 'Pyidaungsu', sans-serif; }
+        
+        body { 
+            background-color: #e9ecef; 
+            min-height: 100vh; 
+            min-height: 100dvh; 
+            overflow-y: auto; /* ပုံ ၂ အတိုင်း စာမျက်နှာကို အောက်သို့ Scroll ဆွဲကြည့်နိုင်ရန် */
+            padding: 8px;      /* ဘေးဘောင်လေးတွေ ကပ်မနေအောင် ခွာပေးထားခြင်း */
+            display: flex;
+            justify-content: center;
+        }
+
+        /* ပင်မဗူးကို ဖုန်း screen အတိုင်း အလယ်မှာ စုစုစည်းစည်း ဖြစ်နေစေရန် */
+.main-container {
+    width: 100% !important;
+    max-width: 100% !important; /* အကျယ်ကို ရာခိုင်နှုန်းအပြည့် ယူခိုင်းလိုက်တာပါ */
+    padding: 6px !important;    /* ဘယ်ညာ ကွက်လပ်တွေကို 6px ထိ ကျဉ်းမြောင်းပေးလိုက်ပါတယ် */
+    box-sizing: border-box;
+    margin: 0 auto;
+}
+
+        /* ပုံ ၂ ထဲကအတိုင်း ဖုန်းပေါ်မှာကြည့်ရင်လည်း ၁၀ ကွက်စီ (0-9) အပြည့် ပေါ်နေစေရန် */
+        .number-grid { 
+            flex: 1; 
+            padding: 8px; 
+            overflow-y: auto; 
+            display: grid; 
+            grid-template-columns: repeat(10, 1fr) !important; /* ၁၀ ကွက်တွဲ အမြဲဖြစ်နေစေရန် */
+            gap: 4px; 
+            align-content: start; 
+        }
+
+        /* Header Buttons */
+        .left-header { padding: 5px; background: #dfe6e9; border-bottom: 1px solid #bdc3c7; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; flex-shrink: 0; }
+        .btn-header { padding: 10px 2px; border: none; border-radius: 6px; color: white; font-size: 11px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        .btn-header:active { transform: scale(0.95); }
+        .btn-blue { background: #2980b9; } .btn-red { background: #c0392b; } .btn-dark { background: #34495e; }
+        .win-input { padding: 5px; border: 2px solid #f1c40f; border-radius: 6px; text-align: center; font-weight: bold; font-size: 16px; width: 100%; }
+
+        /* Tabs & Grid */
+        .grid-tabs { display: flex; background: #2c3e50; flex-shrink: 0; overflow-x: auto; }
+        .grid-tab-btn { flex: 1; padding: 12px 5px; background: none; border: none; color: #bdc3c7; cursor: pointer; font-weight: bold; font-size: 13px; border-right: 1px solid #34495e; transition: 0.2s; }
+        .grid-tab-btn.active { background: #3498db; color: white; }
+        
+        .number-grid { flex: 1; padding: 8px; overflow-y: auto; display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; align-content: start; }
+        .num-box { border: 1px solid #ddd; border-radius: 6px; padding: 6px 2px; text-align: center; background: #f8f9fa; cursor: pointer; position: relative; transition: 0.2s; }
+        .num-box:hover { background: #e9ecef; }
+        .num-box.has-data { background-color: #d4edda; border-color: #28a745; }
+        .num-box.winning { background-color: #f1c40f !important; border-color: #f39c12 !important; box-shadow: 0 0 8px #f1c40f; z-index: 5; }
+        .num-box.twat-highlight { background-color: #ffbe76 !important; border-color: #f0932b !important; color: #000 !important; box-shadow: 0 0 5px #ffbe76; }
+        .num-box.custom-limit-style { border: 2px dashed #e67e22 !important; }
+        .num-val { display: block; font-weight: bold; font-size: 13px; color: #333; }
+        .amt-val { display: block; color: #27ae60; font-size: 10px; font-weight: bold; }
+
+        .btn-footer { flex: 1; padding: 15px; border: none; border-radius: 10px; color: white; font-weight: bold; cursor: pointer; font-size: 18px; box-shadow: 0 4px 0 rgba(0,0,0,0.1); transition: 0.1s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .btn-footer:active { transform: translateY(3px); box-shadow: none; }
+        .btn-save { background: #27ae60; } .btn-load { background: #f39c12; }
+
+        /* Status Bar (Right Panel) */
+        .status-area { background: white; padding: 10px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .status-bar { display: flex; gap: 5px; }
+        .status-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .status-col label { font-size: 11px; font-weight: bold; color: #7f8c8d; margin-bottom: 3px; white-space: nowrap; }
+        .status-col input { width: 100%; padding: 6px; text-align: center; border: 1px solid #ccc; border-radius: 6px; font-weight: bold; font-size: 14px; color: #2c3e50; }
+        .net-amount { font-size: 18px; font-weight: bold; }
+
+        /* Customer Tabs */
+        .customer-tabs { display: flex; overflow-x: auto; gap: 8px; padding: 5px 0; flex-shrink: 0; scrollbar-width: none; }
+        .customer-tabs::-webkit-scrollbar { display: none; }
+        .cust-tab { padding: 8px 18px; background: white; border: 1px solid #ddd; border-radius: 20px; white-space: nowrap; cursor: pointer; font-size: 13px; font-weight: bold; color: #555; box-shadow: 0 1px 3px rgba(0,0,0,0.1); transition: 0.2s; }
+        .cust-tab.active { background: #3498db; color: white; border-color: #2980b9; }
+
+        /* User Bar & History */
+        .user-bar { display: flex; justify-content: space-between; align-items: center; background: #D6D3D1; padding: 10px 15px; border-radius: 8px; flex-shrink: 0; }
+        .user-name { font-weight: bold; font-size: 16px; color: #2c3e50; }
+        .settings-icon { font-size: 22px; cursor: pointer; border: none; background: none; transition: 0.3s; }
+        .settings-icon:hover { transform: rotate(45deg); }
+
+        .history-section { flex: 2; display: flex; flex-direction: column; background: white; border: 1px solid #ccc; border-radius: 8px; min-height: 120px; overflow: hidden; }
+        .history-header { display: flex; justify-content: space-between; align-items: center; background: #f8f9fa; padding: 8px 12px; font-size: 14px; font-weight: bold; border-bottom: 1px solid #eee; }
+        .history-list { flex: 1; overflow-y: auto; padding: 5px; }
+        .history-item { border-bottom: 1px solid #f1f1f1; padding: 10px; cursor: pointer; font-size: 14px; white-space: pre-wrap; line-height: 1.4; transition: 0.2s; }
+        .history-item:hover { background: #c0392b; }
+        .history-item.selected { background-color: #ffcccc; border-left: 5px solid #c0392b; font-weight: bold; }
+
+        /* Input Area */
+#mainInput { 
+    flex: 1 !important; 
+    padding: 12px !important; 
+    border: 2px solid #3498db !important; 
+    border-radius: 8px !important; 
+    font-size: 16px !important; 
+    resize: none !important; 
+    height: 150px !important;   /* !important ထည့်လိုက်ရင် သူက အတင်းပြောင်းခိုင်းတာပါ */
+    min-height: 150px !important; /* အနည်းဆုံး အမြင့်ကိုပါ သတ်မှတ်လိုက်တာပါ */
+    overflow-y: auto !important; 
+    outline: none !important; 
+}
+
+.input-area { 
+    display: flex !important; 
+    gap: 6px !important; 
+    padding: 8px 0 !important; 
+    align-items: flex-start !important; 
+    height: auto !important;    /* အပြင်ဘောင်ကို height ပုံသေမထားပါနဲ့ */
+    flex-shrink: 0 !important; 
+}
+
+        #mainInput:focus { border-color: #2980b9; box-shadow: 0 0 5px rgba(52, 152, 219, 0.3); }
+        #enterBtn { width: 70px; height: 50px; background: #2ecc71; color: white; border: none; border-radius: 8px; font-weight: bold; font-size: 16px; cursor: pointer; transition: 0.2s; }
+        #enterBtn:active { background: #27ae60; transform: scale(0.95); }
+
+        /* Sidebar & Modals */
+        .sidebar-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 999; display: none; backdrop-filter: blur(2px); }
+        .settings-sidebar { position: fixed; top: 0; right: -320px; width: 300px; height: 100%; background: #B2EDEA; box-shadow: -5px 0 15px rgba(0,0,0,0.1); transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1); z-index: 1000; display: flex; flex-direction: column; padding: 20px; overflow-y: auto; }
+        .sidebar-active { right: 0; }
+        .close-btn { align-self: flex-end; font-size: 28px; border: none; background: none; cursor: pointer; color: #95a5a6; }
+        .modal-backdrop { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 2000; display: none; align-items: center; justify-content: center; backdrop-filter: blur(3px); }
+        .modal-box { background: white; width: 90%; max-width: 380px; padding: 25px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+        .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+        .btn-modal { flex: 1; padding: 12px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .btn-modal-save { background: #27ae60; color: white; }
+        .btn-modal-cancel { background: #ecf0f1; color: #7f8c8d; }
+        .modal-input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 16px; margin-top: 10px; }
+                /* --- ⬇️ ဤအပိုင်းကို ရှာပြီး အစားထိုးပါ ⬇️ --- */
+        .bottom-section { 
+            flex: 1; 
+            display: flex; 
+            flex-direction: column; 
+            gap: 5px; 
+            overflow: hidden; 
+            min-height: 0; /* ဤစာကြောင်းက အောက်က အကွက်တွေကို တွန်းမထုတ်အောင် တားပေးပါတယ် */
+        }
+
+        .history-section { 
+            flex: 1; /* flex: 2 အစား flex: 1 ပြောင်းလိုက်ပါ */
+            display: flex; 
+            flex-direction: column; 
+            background: white; 
+            border: 1px solid #ccc; 
+            border-radius: 8px; 
+            overflow: hidden; 
+            min-height: 0; /* History ကို သူ့အထဲမှာပဲ scroll ဖြစ်စေပါတယ် */
+        }
+        #mainInput { 
+            flex: 1; 
+            padding: 12px; 
+            border: 2px solid #3498db; 
+            border-radius: 8px; 
+            font-size: 16px; 
+            resize: none; 
+            height: 50px; 
+            max-height: 150px; /* ⬅️ စာရိုက်တဲ့အကွက် အရမ်းကြီးမလာအောင် ကန့်သတ်ချက် ထည့်ထားပါတယ် */
+            overflow-y: auto; 
+            transition: 0.2s; 
+            outline: none; 
+        }
+        #imageContainer img {display: block; margin: 0 auto; box-shadow: 0 0 10px rgba(0,0,0,0.2); }
+.pl-table { width: 100%; border-collapse: collapse; font-size: 12px; background: white; }
+.pl-table th, .pl-table td { border: 1px solid #ccc; padding: 8px 4px; text-align: center; }
+.pl-table th { background: #2c3e50; color: white; }
+.pl-table .total-row { background: #f1c40f; font-weight: bold; }
+        /* တွဒ်ကွက်များအတွက် အရောင် (လိမ္မော်ရောင်) */
+        .num-box.twat-highlight { 
+            background-color: #ffbe76 !important; 
+            border-color: #f0932b !important; 
+            color: #000 !important;
+            box-shadow: 0 0 5px #ffbe76;
+        }
+/* Modal အနောက်ခံ အမည်းရောင် */
+.modal-overlay {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+}
+/* Modal Box အဖြူရောင် */
+.modal-content {
+    background: white;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+}
+/* Scrollbar လှပစေရန် (Optional) */
+#historyListContainer::-webkit-scrollbar { width: 6px; }
+#historyListContainer::-webkit-scrollbar-thumb { background: #ccc; border-radius: 3px; }
+.main-content {
+    background-color: #ffffff; /* အလယ်အကွက်ကို အဖြူသီးသန့်ထားခြင်းဖြင့် ပိုပေါ်လွင်စေသည် */
+    box-shadow: 0 0 10px rgba(0,0,0,0.05); /* အရိပ်လေး ထည့်ပေးခြင်း */
+    border-radius: 8px;
+    padding: 15px;
+}
+/* Limit အကွက်နှင့် စာသားများ ကြီးရန် */
+.status-area {
+    font-size: 18px !important; /* စာလုံးအရွယ်အစားကို ၁၈ အထိ တိုးလိုက်ပါတယ် */
+}
+
+.status-area input[type="text"], 
+.status-area input[type="number"] {
+    font-size: 20px !important;  /* ဂဏန်းရိုက်ထည့်မယ့် Input Box ထဲကစာလုံးကို ပိုကြီးပေးတာပါ */
+    font-weight: bold;
+    height: 40px !important;
+}
+
+/* "အချိုးကျ" ဆိုတဲ့ စာလုံးနှင့် Checkbox ကြီးရန် */
+.status-area label {
+    font-size: 18px !important; 
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+
+.status-area input[type="checkbox"] {
+    width: 20px;  /* Checkbox အကွက်လေးကိုပါ လိုက်ကြီးပေးတာပါ */
+    height: 20px;
+}
+
+/* Gross, Kept, Net စာသားများပါ လိုက်ကြီးရန် */
+.status-area .stats-grid, 
+.status-area div {
+    font-size: 16px !important; 
+}
+
+.status-area strong, 
+.status-area span {
+    font-size: 18px !important; /* ဂဏန်းတန်ဖိုးတွေကို ပိုထင်ရှားစေရန် */
+}
+
+    </style>
+</head>
+<body>
+<div class="main-container">
+
+    <div class="left-header">
+        <input type="number" id="winInput" class="win-input" placeholder="Win" onkeyup="checkWin()">
+        <button class="btn-header btn-blue" onclick="copyUserCopy()">📜 User Copy</button>
+        <button class="btn-header btn-red" onclick="copyATinCopy()">📤 A Tin Copy</button>
+        <button class="btn-header btn-dark" onclick="exportImage()">📊 P/L (Img)</button>
+        <div style="background: #2c3e50; color: #f1c40f; padding: 2px; border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: bold; border: 1px solid #f1c40f;">
+            <span style="font-size: 8px; color: #bdc3c7;">🌍 GRAND TOTAL</span>
+            <span id="grandTotalDisplay" style="font-size: 13px;">0</span>
+        </div>
+    </div>
+
+    <div class="grid-tabs" id="gridTabs"></div>
+
+    <div class="number-grid" id="numberContainer"></div>
+
+    <div class="status-area">
+        <div class="status-bar">
+            <div class="status-col">
+                <label>⛔ Limit</label>
+                <div style="display:flex; align-items:center; gap:4px; width:100%;">
+                    <input type="number" id="mainLimit" value="500" onchange="refreshCalculations()">
+                    <div style="display:flex; align-items:center; gap:2px; background:#f8f9fa; padding:4px; border-radius:4px; border:1px solid #ddd; cursor:pointer;" onclick="toggleRatio()">
+                        <input type="checkbox" id="globalRatioCheck" onchange="refreshCalculations()" style="width:14px; height:14px;">
+                        <label for="globalRatioCheck" style="font-size:9px; margin:0; cursor:pointer;">အချိုးကျ</label>
+                    </div>
+                </div>
+            </div>
+            <div class="status-col" style="border-left: 1px solid #eee;">
+                <label>📉 Max Risk (Worst Case)</label>
+                <div class="net-amount" id="profitAndLossDisplay" style="color:#e74c3c;">0</div>
+            </div>
+        </div>
+        <div class="status-bar" style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #f1f1f1;">
+            <div class="status-col"><label style="color:#95a5a6;">💰 Gross</label><div class="net-amount" id="totalAmountDisplay" style="color:#7f8c8d; font-size: 16px;">0</div></div>
+            <div class="status-col" style="border-left: 1px solid #eee;"><label style="color:#2980b9;">📥 Kept</label><div class="net-amount" id="keptAmountDisplay" style="color:#2980b9; font-size: 16px;">0</div></div>
+            <div class="status-col" style="border-left: 1px solid #eee;"><label style="color:#27ae60;">💵 Net</label><div class="net-amount" id="netAmountDisplay" style="color:#27ae60; font-size: 16px;">0</div></div>
+        </div>
+    </div>
+
+    <div class="customer-tabs" id="customerTabs"></div>
+
+    <div class="user-bar">
+        <span class="user-name" id="displayUserName"></span>
+        <button class="settings-icon" onclick="toggleSidebar()">⚙️</button>
+        <button onclick="document.getElementById('helpModal').style.display='flex'" title="အသုံးပြုနည်း လမ်းညွှန်" style="background: #FEF3C6; color: white; border: none; border-radius: 4px; padding: 10px 15px; cursor: pointer; margin-left: 5px; font-size: 16px;">
+            <i class="fas fa-question-circle"></i>❓
+        </button>
+    </div>
+    
+    <div class="bottom-section">
+        <div class="history-section">
+            <div class="history-header" style="background-color: #FEE685; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <span style="font-weight: bold; font-size: 14px;">History</span>
+                <button class="btn-trash" onclick="deleteSelected()" style="background-color: #e74c3c; color: white; border: none; border-radius: 4px; padding: 6px 12px; font-size: 12px; font-weight: bold; cursor: pointer; box-shadow: 0 2px 4px rgba(231,76,60,0.3);">
+                    🗑️ Del Selected
+                </button>
+            </div>
+            <div style="padding: 5px 10px; background: #E1E5E5; border-bottom: 1px solid #eee;">
+                <input type="text" id="historySearch" placeholder="🔍 ရှာရန် (ဥပမာ - 123)..." oninput="renderHistoryLog()" style="width: 100%; padding: 6px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px; box-sizing: border-box;">
+            </div>
+            <div class="history-list" id="historyLog"></div>
+        </div>
+
+        <div class="input-area">
+            <textarea id="mainInput" placeholder="Enter commands (e.g. 123 1000 r 500)"></textarea>
+            <button id="enterBtn" onclick="processInput()">Enter</button>
+        </div>
+    </div>
+
+    <div class="left-footer" style="display: flex; justify-content: center; align-items: center; gap: 20px; padding: 15px 0; width: 100%; margin-top: 5px; flex-shrink: 0;">
+        <button class="btn-save" onclick="handleSaveData()" style="flex: 1; max-width: 200px; height: 45px; background: #27ae60; color: white; border: none; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 8px;">
+            <i class="fas fa-save" style="font-size: 18px;"></i> သိမ်းမည်
+        </button>
+        <button class="btn-history" onclick="viewHistory()" style="flex: 1; max-width: 200px; height: 45px; background: #f39c12; color: white; border: none; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 8px;">
+            <i class="fas fa-folder-open" style="font-size: 18px;"></i> မှတ်တမ်း
+        </button>
+    </div>
+
+</div>
+
+<!-- အကူအညီ (Help) Modal Box -->
+<div id="helpModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content" style="width: 600px; max-width: 95%; max-height: 85vh; display: flex; flex-direction: column;">
+        
+        <!-- ခေါင်းစဉ်ပိုင်း -->
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #3498db; padding-bottom: 12px; margin-bottom: 15px;">
+            <h3 style="margin: 0; color: #2c3e50; font-size: 18px; display: flex; align-items: center; gap: 8px;">
+                <i class="fas fa-question-circle" style="color: #3498db; font-size: 22px;"></i> အသုံးပြုနည်း လမ်းညွှန်
+            </h3>
+            <button onclick="document.getElementById('helpModal').style.display='none'" 
+                    style="background: none; border: none; font-size: 24px; cursor: pointer; color: #7f8c8d; padding: 0 5px;">
+                &times;
+            </button>
+        </div>
+
+        <!-- အကြောင်းအရာများ (Scroll ပါမည်) -->
+        <div style="flex: 1; overflow-y: auto; padding-right: 10px; font-size: 14px; line-height: 1.6; color: #444;">
+            
+            <div style="background: #e8f4f8; padding: 12px; border-left: 4px solid #3498db; border-radius: 4px; margin-bottom: 15px;">
+                <strong style="color: #2980b9;">💡 အခြေခံ ရိုက်သွင်းနည်းများ</strong><br>
+                ဂဏန်းနှင့် ငွေပမာဏကြားတွင် Space (သို့) <code style="background: #fff; padding: 2px 4px; border-radius: 3px;">-</code>, <code style="background: #fff; padding: 2px 4px; border-radius: 3px;">*</code>, <code style="background: #fff; padding: 2px 4px; border-radius: 3px;">/</code>, <code style="background: #fff; padding: 2px 4px; border-radius: 3px;">.</code> ခံ၍ ရိုက်နိုင်သည်။ မြန်မာ/အင်္ဂလိပ် နှစ်မျိုးလုံး ရိုက်နိုင်သည်။<br>
+                <span style="color: #666; font-size: 13px;">ဥပမာ - <b>123 500</b> (သို့) <b>၁၂၃-၅၀၀</b> (၁၂၃ ဒဲ့ ၅၀၀ ဖိုး)</span>
+            </div>
+
+            <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+                <tbody>
+                    <tr style="border-bottom: 1px solid #eee;">
+                        <td style="padding: 10px 0; width: 120px;"><strong>🔄 အာ (Round)</strong></td>
+                        <td style="padding: 10px 0;">ဂဏန်းနောက်တွင် <b>r</b> (သို့) <b>အာ</b> ထည့်ပါ။<br>
+                            <span style="color: #666; font-size: 13px;">ဥပမာ - <b>123r 500</b> (သို့) <b>၁၂၃ အာ ၅၀၀</b></span>
+                        </td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid #eee;">
+                        <td style="padding: 10px 0;"><strong>🔀 ခွေ (Khway)</strong></td>
+                        <td style="padding: 10px 0;">ဂဏန်း ၄ လုံးအထက် နောက်တွင် <b>k</b> (သို့) <b>ခွေ</b> ထည့်ပါ။<br>
+                            <span style="color: #666; font-size: 13px;">ဥပမာ - <b>1234k 500</b> (၁၂၃၄ သုံးလုံးတွဲခွေ ၅၀၀ ဖိုး)</span>
+                        </td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid #eee;">
+                        <td style="padding: 10px 0;"><strong>🎯 ထွိုင် (Try)</strong></td>
+                        <td style="padding: 10px 0;">ရှေ့ဂဏန်းနောက်တွင် <b>t</b> (သို့) <b>try</b> ထည့်ပါ။ (အပူး ၃ လုံး ထွက်မည်)<br>
+                            <span style="color: #666; font-size: 13px;">ဥပမာ - <b>123 t 500</b> (၁၁၁,၂၂၂,၃၃၃ ကို ၅၀၀ ဖိုးစီ)</span>
+                        </td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid #eee;">
+                        <td style="padding: 10px 0;"><strong>📍 နေရာ (Position)</strong></td>
+                        <td style="padding: 10px 0;">ဂဏန်း ၁ လုံးနောက်တွင် <b>pos_h, m, t</b> (သို့) <b>နေရာထိပ်/လယ်/နောက်</b> ထည့်ပါ။ (ဂဏန်းမပွားဘဲ သီးသန့်သိမ်းမည်)<br>
+                            <span style="color: #666; font-size: 13px;">ဥပမာ - <b>1 pos_h 500</b> (သို့) <b>၁ နေရာထိပ် ၅၀၀</b></span>
+                        </td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid #eee;">
+                        <td style="padding: 10px 0;"><strong>↔️ ရိုးရိုး ထိပ်/နောက်</strong></td>
+                        <td style="padding: 10px 0;">ဂဏန်း ၁ လုံးနောက်တွင် <b>h, m, n</b> (သို့) <b>ထိပ်/လယ်/နောက်</b> ထည့်ပါ။ (ဂဏန်း ၁၀၀ ဖြန့်မည်)<br>
+                            <span style="color: #666; font-size: 13px;">ဥပမာ - <b>1h 500</b> (၁ ထိပ် ၅၀၀ ဖိုး)</span>
+                        </td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid #eee;">
+                        <td style="padding: 10px 0;"><strong>🔗 အတွဲ (Pair)</strong></td>
+                        <td style="padding: 10px 0;">ဂဏန်း ၂ လုံးနောက်တွင် <b>w</b> (သို့) <b>တွဲ</b> ထည့်ပါ။<br>
+                            <span style="color: #666; font-size: 13px;">ဥပမာ - <b>12w 500</b> (၁၂ တွဲ ၅၀၀ ဖိုး)</span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 10px 0;"><strong>🛑 ဘရိတ် (Break)</strong></td>
+                        <td style="padding: 10px 0;">ပေါင်းလဒ်နောက်တွင် <b>b</b> (သို့) <b>ဘရိတ်</b> ထည့်ပါ။<br>
+                            <span style="color: #666; font-size: 13px;">ဥပမာ - <b>5b 500</b> (၅ ဘရိတ် ၅၀၀ ဖိုး)</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div style="background: #fff8e1; padding: 12px; border-left: 4px solid #f1c40f; border-radius: 4px;">
+                <strong style="color: #d35400;">⚡ Shortcut (ရှော့ကပ်) အသုံးပြုနည်း</strong><br>
+                အမြဲထိုးလေ့ရှိသော ဂဏန်းရှည်များကို <b>Shortcut Manager</b> (ညာဘက်အောက်ထောင့် ⚙️) တွင် ကြိုတင်မှတ်သားထားနိုင်ပါသည်။<br>
+                <span style="color: #666; font-size: 13px;">ဥပမာ - <b>vip</b> အမည်ဖြင့် <code style="background: #fff; padding: 2px; border-radius: 3px;">1234k-500, 888-1000</code> ကို မှတ်ထားပါက၊ Input တွင် <b>vip</b> ဟု ရိုက်ထည့်ရုံဖြင့် အလိုအလျောက် အလုပ်လုပ်မည်ဖြစ်သည်။</span>
+            </div>
+
+        </div>
+
+        <!-- အောက်ခြေ ခလုတ် -->
+        <div style="border-top: 1px solid #eee; padding-top: 15px; margin-top: 15px; text-align: center;">
+            <button onclick="document.getElementById('helpModal').style.display='none'" 
+                    style="padding: 10px 30px; background: #3498db; color: white; border: none; border-radius: 6px; font-size: 15px; font-weight: bold; cursor: pointer; box-shadow: 0 3px 6px rgba(52, 152, 219, 0.3);">
+                နားလည်ပါပြီ
+            </button>
+        </div>
+    </div>
+</div>
+
+    <!-- Sidebar Overlay & Menu -->
+    <div class="sidebar-overlay" id="overlay" onclick="toggleSidebar()"></div>
+    <div class="settings-sidebar" id="sidebar">
+        <button class="close-btn" onclick="toggleSidebar()">&times;</button>
+        <h3 style="color:#2c3e50;">Settings</h3>
+        
+        <hr style="margin: 15px 0; border: 0; border-top: 1px solid #eee;">
+<h4 style="font-size: 14px; margin-bottom: 8px;">General Config</h4>
+
+<div style="background: #f8f9fa; padding: 12px; border-radius: 8px; display: flex; flex-direction: column; gap: 12px;">
+    
+    <!-- ၁။ Export % (အပေါ်ဆုံးတွင် တစ်ကြောင်းထားပါသည်) -->
+    <div>
+        <label style="font-size: 11px; display: block; margin-bottom: 4px;">📈 Export % (အိုဗာလစ်မစ်)</label>
+        <input type="number" id="settingOver" value="10" onchange="refreshCalculations()" 
+               style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box;">
+    </div>
+
+    <!-- ၂။ အလျော်အစားများ (ဘေးတိုက် ၃ ကွက် စီထားပါသည်) -->
+    <div style="display: flex; gap: 8px;">
+        <div style="flex: 1;">
+            <label style="font-size: 10px; display: block; margin-bottom: 3px; color: #555;">3Dအဆ</label>
+            <input type="number" id="settingAhSa" value="700" onchange="refreshCalculations()" 
+                   style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 6px; min-width: 0;">
+        </div>
+        <div style="flex: 1;">
+            <label style="font-size: 10px; display: block; margin-bottom: 3px; color: #555;">တွဲအဆ</label>
+            <input type="number" id="pairAhSaInput" value="10" onchange="refreshCalculations()" 
+                   style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 6px; min-width: 0;">
+        </div>
+        <div style="flex: 1;">
+            <label style="font-size: 10px; display: block; margin-bottom: 3px; color: #555;">နေရာအဆ</label>
+            <input type="number" id="posAhSaInput" value="9" onchange="refreshCalculations()" 
+                   style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 6px; min-width: 0;">
+        </div>
+    </div>
+
+</div>
+
+
+        <hr style="margin: 15px 0; border: 0; border-top: 1px solid #eee;">
+<h4 style="font-size: 14px; margin-bottom: 8px;">Manage Customers</h4>
+<div style="background: #f8f9fa; padding: 10px; border-radius: 8px; display: flex; flex-direction: column; gap: 8px;">
+    
+    <!-- ၁။ အမည်ရိုက်သည့်အကွက် (အပေါ်တွင် အပြည့်ထားပါသည်) -->
+    <input type="text" id="newCustName" placeholder="Name" 
+           style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box;">
+
+    <!-- ၂။ ကော်မရှင် ၃ မျိုး (အမည်အောက်တွင် ဘေးတိုက် ၃ ကွက် ခွဲထားပါသည်) -->
+    <div style="display: flex; gap: 5px;">
+        <input type="number" id="newCustPercent" placeholder="3D%" 
+               style="flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 6px; min-width: 0;">
+        <input type="number" id="pairCommission" placeholder="အတွဲ%" 
+               style="flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 6px; min-width: 0;">
+        <input type="number" id="posCommission" placeholder="နေရာ%" 
+               style="flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 6px; min-width: 0;">
+    </div>
+
+    <!-- ၃။ သိမ်းမည့်ခလုတ် -->
+    <button style="width: 100%; background:#2980b9; color:white; border:none; padding: 10px; border-radius: 6px; font-weight: bold; cursor:pointer;" 
+            onclick="addCustomer()">+ Add New Customer</button>
+</div>
+
+        <div class="cust-list" id="customerList"></div>
+
+        <hr style="margin: 15px 0; border: 0; border-top: 1px solid #eee;">
+        <h4 style="font-size: 14px; margin-bottom: 8px;">Shortcuts</h4>
+        <div id="shortcutList" style="background: #f8f9fa; overflow-y: auto; border: 1px solid #eee; padding: 5px; min-height: 80px; border-radius: 8px;"></div>
+        <button style="width:100%; margin-top: 8px; padding: 10px; background: #3498db; color: white; border:none; border-radius: 6px; cursor: pointer;" onclick="openShortcutModal()">+ Add Shortcut</button>
+        
+        <hr style="margin: 20px 0 10px 0; border: 0; border-top: 1px solid #eee;">
+<!-- (အသစ်) အနီရောင် ပြောင်းထားသော Reset All Data ခလုတ် -->
+<button class="btn-clear" onclick="clearAllData()" 
+        style="width: 100%; background-color: #c0392b; color: white; border: none; border-radius: 6px; padding: 10px; font-size: 14px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 3px 6px rgba(192,57,43,0.3); transition: background 0.2s;">
+    ⚠️ Reset All Data
+</button>
+</div>
+    <!-- Modals -->
+    <div class="modal-backdrop" id="customLimitModal">
+        <div class="modal-box">
+            <h3 class="modal-title">🔢 Set Limit for <span id="targetNum" style="color:#e67e22;">---</span></h3>
+            <input type="number" id="newLimitInput" class="modal-input" placeholder="Enter amount (0 to block)">
+            <div class="modal-actions">
+                <button class="btn-modal" onclick="resetToGlobalLimit()" style="background:#f1c40f; color:black;">Reset</button>
+                <button class="btn-modal btn-modal-cancel" onclick="closeLimitModal()">Cancel</button>
+                <button class="btn-modal btn-modal-save" onclick="saveCustomLimit()">Save Limit</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-backdrop" id="imageModal" style="z-index: 3000;">
+        <div class="modal-box" style="max-width: 95%; width: auto;">
+            <h3 class="modal-title">📊 P/L Report Preview</h3>
+            <div id="imageContainer" style="margin: 15px 0; max-height: 65vh; overflow: auto; background: #f1f1f1; border-radius: 8px; border: 1px solid #ddd;"></div>
+            <div class="modal-actions">
+                <button class="btn-modal btn-modal-cancel" onclick="document.getElementById('imageModal').style.display='none'">Close</button>
+                <button class="btn-modal btn-modal-save" id="downloadBtn">💾 Save PNG</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-backdrop" id="shortcutModal">
+        <div class="modal-box">
+            <h3 class="modal-title">Shortcut Manager</h3>
+            <input type="text" id="shortcutName" class="modal-input" placeholder="Short Name (e.g. set1)">
+            <textarea id="shortcutValue" class="modal-input" placeholder="Full Commands" rows="3" style="resize:none; margin-top:25px;"></textarea>
+            <div class="modal-actions">
+                <button class="btn-modal btn-modal-cancel" onclick="closeShortcutModal()">Cancel</button>
+                <button class="btn-modal btn-modal-save" onclick="saveShortcut()">Save</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // --- ==== LOGIC SECTION (Unified & Robust) ==== ---
+    const TRIPLE_NUMBERS = ['000','111','222','333','444','555','666','777','888','999'];
+    let allLedgerData = {}, allHistoryBatches = {}, shortcuts = {}, customLimits = {};
+    
+    // ---------- (ပြင်ဆင်ချက်) Customers Array အသစ် ----------
+    let customers = [{ 
+        name: "Mg Mg", 
+        percent: 10,           // မူလ 3D ကော်မရှင်
+        pairCommission: 0,     // အတွဲ ကော်မရှင် (Default 0 ဟုထားမည်)
+        posCommission: 0       // နေရာ/အထိုင် ကော်မရှင် (Default 0 ဟုထားမည်)
+    }];
+
+    let activeCustomerIndex = 0, currentStartDigit = 0;
+    const TOTAL_CUSTOMER_NAME = "အချုပ် (Total)";
+
+    document.addEventListener('DOMContentLoaded', () => {
+        try {
+            loadData();
+            generateTabs();
+            renderCustomerList();
+            renderShortcutsUI();
+            selectCustomer(activeCustomerIndex, true);
+            loadGrid(currentStartDigit);
+            
+            const mi = document.getElementById("mainInput");
+            mi.addEventListener("keypress", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); processInput(); } });
+            mi.addEventListener('input', function() { this.style.height = 'auto'; this.style.height = (this.scrollHeight) + 'px'; if(this.value === '') this.style.height = '45px'; });
+        } catch (e) { console.error(e); alert("App failed to start. Local data might be corrupted."); }
+    });
+    const getPermutations = (str) => {
+        if (str.length <= 1) return [str];
+        let allPermutations = [];
+        for (let i = 0; i < str.length; i++) {
+            let char = str[i];
+            let remainingChars = str.slice(0, i) + str.slice(i + 1);
+            let permutationsOfRemainingChars = getPermutations(remainingChars);
+            for (let j = 0; j < permutationsOfRemainingChars.length; j++) {
+                allPermutations.push(char + permutationsOfRemainingChars[j]);
+            }
+        }
+        return [...new Set(allPermutations)];
+    };
+    // ဂဏန်းများ (ဥပမာ- 1234) ကို ၃ လုံးတွဲ ခွေပေးမည့် Function
+    function getKhway3D(str) {
+    let results = [];
+    let chars = str.split('');
+    for (let i = 0; i < chars.length; i++) {
+        for (let j = 0; j < chars.length; j++) {
+            for (let k = 0; k < chars.length; k++) {
+                // ဂဏန်းနေရာ မထပ်စေရန် စစ်ဆေးခြင်း (ဥပမာ 123, 124)
+                if (i !== j && i !== k && j !== k) {
+                    results.push(chars[i] + chars[j] + chars[k]);
+                }
+            }
+        }
+    }
+    // အပူးများပါခဲ့လျှင် ပွားမနေစေရန် Set ဖြင့် စစ်ထုတ်ခြင်း
+    return [...new Set(results)];
+}
+    function processInput() {
+    const activeU = [...customers, { name: TOTAL_CUSTOMER_NAME }][activeCustomerIndex];
+    if (activeU.name === TOTAL_CUSTOMER_NAME) return alert("Total View တွင် စာရိုက်၍မရပါ။");
+
+    const input = document.getElementById('mainInput');
+    let val = input.value.trim();
+    if (!val) return;
+    
+    // ✨ [ဒီနေရာကို ရွှေ့လိုက်ပါ] စာရိုက်ထားတာကို ဖမ်းပြီးတာနဲ့ Box ကို ချက်ချင်း အရင်ရှင်းပစ်မည်
+    input.value = '';
+    input.style.height = '45px';
+
+    // --- ၁။ မလိုအပ်သော စကားလုံးများကို ဖယ်ရှားခြင်း ---
+    val = val.replace(/အစ်ကို|ညီလေး|ဆရာ|ကို|ဦး|ဒေါ်|ဗျာ|ခင်ဗျာ|ရှင့်|နော်|ok|help|plz|hi|hello|mingalarpar/gi, ' ');
+    val = val.replace(/မနက်|ညနေ|နေ့လည်|နံ|နံက်|ည|morning|evening|am|pm/gi, ' ');
+    val = val.replace(/ကျေးဇူး|တင်ပါတယ်|ရလား|ရမလား|လုပ်ပေးပါ|ထိုးမယ်|ပို|ဆို|ထဲက|သီးသန့်|အပြီး|စီ|3D|3d/gi, ' ');
+
+    const customerName = activeU.name;
+    if (!allLedgerData[customerName]) allLedgerData[customerName] = {};
+    if (!allHistoryBatches[customerName]) allHistoryBatches[customerName] = {};
+
+    let processedVal = shortcuts[val.toLowerCase()] || val;
+    const currentBatch = { id: Date.now(), inputText: val, items: [] };
+
+    const addD = (n, a) => {
+        let strN = String(n);
+        if (strN.length < 3 && !strN.includes('*')) {
+            strN = strN.padStart(3, '0');
+        }
+        if (!allLedgerData[customerName][strN]) allLedgerData[customerName][strN] = 0;
+        allLedgerData[customerName][strN] += a;
+        currentBatch.items.push({ num: strN, amt: a });
+    };
+
+    const myanmarToEnglishNumbers = (text) => {
+        const myanmarNumbers = ['၀', '၁', '၂', '၃', '၄', '၅', '၆', '၇', '၈', '၉'];
+        const englishNumbers = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+        let result = text;
+        for (let i = 0; i < myanmarNumbers.length; i++) {
+            let regex = new RegExp(myanmarNumbers[i], 'g');
+            result = result.replace(regex, englishNumbers[i]);
+        }
+        return result;
+    };
+
+    processedVal.split(/\n+/).forEach(rawLine => {
+        let engLine = myanmarToEnglishNumbers(rawLine);
+        let cl = cleanInput(engLine).replace(/,/g, '').trim();
+        if (!cl || cl.includes('---') || cl.toLowerCase().includes('total') || cl.includes('ဒိုင်ချုပ်')) return;
+//*ပြင်ထာ*း//
+        cl.replace(/\/\//g, ',').split(',').forEach(seg => {
+            let s = seg.trim();
+            if (!s) return;
+
+                        // ၁။ ခွေ (Khway) 
+            let km = s.match(/^(\d{4,})\s*(k|ခွေ)[^\d]*(\d+)$/i);
+
+            // ၂။ Try အရှင်
+            let tm_dynamic = s.match(/^(\d{2,})\s*(try|tr|t|ထွိုင်|ထိုင်)[^\d]*(\d+)$/i);
+
+            // ၃။ Try အသေ
+            let tm_standalone = s.match(/^(try|ထွိုင်|ထိုင်)[^\d]*(\d+)$/i);
+
+            // ၄(က)။ နေရာ / အထိုင် ထိပ်-လယ်-နောက် (Position - မပွားတော့ဘဲ တိုက်ရိုက်သိမ်းမည်)
+            // ဥပမာ - "၁ နေရာထိပ် ၅၀၀" (သို့) "1 pos_h 500" (သို့) "1 ထိုင်ထိပ် 500"
+            let pos_m = s.match(/^(\d)\s*(နေရာ|ထိုင်|pos|position)[_\s]*(ထိပ်|ထ|h|ht|အလယ်|လ|m|l|နောက်|န|n)/i);
+
+            // ၄(ခ)။ ရိုးရိုး ထိပ်-လယ်-နောက်-အပါ (မူလအတိုင်း ဂဏန်း ၁၀၀/၁၀၀၀ ဖြန့်မည်)
+            // ဥပမာ - "၁ ထိပ် ၅၀၀" (သို့) "1h 500"
+            let sm = s.match(/^(\d)\s*(ထိပ်|ထ|h|ht|အလယ်|လ|m|l|နောက်|န|n|အပါ|ပါ|p)/i);
+
+            // ၅။ အတွဲ (Pair - ဂဏန်း ၂ လုံးတွဲ) ဥပမာ - 12w 500 သို့မဟုတ် ၁၂ တွဲ ၅၀၀
+            let wm = s.match(/^(\d{2})\s*(w|တွဲ)[^\d]*(\d+)$/i);
+
+            // ၆။ Break (ဘရိတ်)
+            let bm = s.match(/^(\d{1,2})\s*(break|b|ဘရိတ်|ဘရ)/i);
+
+            // if ထဲတွင် pos_m ကို ထပ်တိုးထားပါသည်
+            if (km || tm_dynamic || tm_standalone || pos_m || sm || wm || bm) {
+                let amt = 0;
+                let amtMatch = s.match(/(\d+)$/);
+                if (amtMatch) amt = parseInt(amtMatch[1], 10);
+                
+                if (amt > 0) {
+                    if (km) {
+                        let combinations = getKhway3D(km[1]); 
+                        combinations.forEach(n => addD(n, amt));
+                    } else if (tm_dynamic) {
+                        let chars = tm_dynamic[1].split(''); 
+                        chars.forEach(numChar => {
+                            addD(numChar + numChar + numChar, amt); 
+                        });
+                    } else if (tm_standalone) {
+                        TRIPLE_NUMBERS.forEach(n => addD(n, amt));
+                    } else if (wm) {
+                        // ---------- အတွဲ တွက်ချက်ခြင်း ----------
+                        let pairNum = wm[1]; // "12"
+                        // သာမန် 3D ဂဏန်းများနှင့် မရောစေရန် နောက်တွင် "_W" ခံ၍ သိမ်းမည်
+                        addD(pairNum + "_W", amt); 
+                    } else if (pos_m) {
+                        // ---------- (အသစ်) နေရာ / အထိုင် (ဂဏန်းမပွားဘဲ သိမ်းမည်) ----------
+                        let d = pos_m[1];
+                        let a = pos_m[3].toLowerCase();
+                        let positionTag = '';
+                        // ဂဏန်း ၁၀၀ မပွားတော့ဘဲ Tag လေးများဖြင့်သာ မှတ်သားမည်
+                        if (['ထိပ်', 'ထ', 'h' ,'ht'].includes(a)) positionTag = '_H'; // H = Head
+                        else if (['အလယ်', 'လ', 'L','m'].includes(a)) positionTag = '_M'; // M = Middle
+                        else if (['နောက်', 'န', 'n'].includes(a)) positionTag = '_T'; // T = Tail
+                        
+                        if(positionTag) addD(d + positionTag, amt); // ဥပမာ - "1_H", "2_M" ဖြင့် သိမ်းမည်
+                    } else if (sm) {
+                        // ---------- (မူလအတိုင်း) ရိုးရိုး ထိပ်/အလယ်/နောက်/အပါ (ဂဏန်း ဖြန့်မည်) ----------
+                        let d = sm[1];
+                        let a = sm[2].toLowerCase();
+                        let c = '';
+                        if (['ထိပ်', 'ထ', 'h' ,'ht'].includes(a)) c = 'f';
+                        else if (['အလယ်', 'လ', 'L','m'].includes(a)) c = 'm';
+                        else if (['နောက်', 'န', 'n'].includes(a)) c = 'b';
+                        else if (['အပါ', 'ပါ', 'p'].includes(a)) c = 'i';
+                        
+                        if (c === 'f') for (let i = 0; i < 100; i++) addD(d + i.toString().padStart(2, '0'), amt);
+                        else if (c === 'm') for (let x = 0; x < 10; x++) for (let y = 0; y < 10; y++) addD(`${x}${d}${y}`, amt);
+                        else if (c === 'b') for (let i = 0; i < 100; i++) addD(i.toString().padStart(2, '0') + d, amt);
+                        else if (c === 'i') for (let i = 0; i < 1000; i++) { let n = i.toString().padStart(3, '0'); if (n.includes(d)) addD(n, amt); }
+                    } else if (bm) {
+                        let bv = parseInt(bm[1], 10);
+                        for (let i = 0; i < 1000; i++) {
+                            let n = i.toString().padStart(3, '0');
+                            if (n.split('').reduce((a, b) => a + parseInt(b, 10), 0) === bv) addD(n, amt);
+                        }
+                    }
+                }
+                return;
+            }
+            // ==============================================
+            // ၂။ ပုံမှန်ဂဏန်းများ စစ်ဆေးခြင်း
+            // ==============================================
+            let dA = 0, rA = 0, pref = "";
+            const reverseSymbols = '(?:r|အာ|@|©|®)';
+
+            // --- ဤနေရာတွင် အသစ်ထည့်ထားသော Regex ---
+            // ဥပမာ - 105ဒဲ့2000R500 (သို့မဟုတ်) 197ဒဲ့2000/R500 စသည့် ပုံစံများကို ဖမ်းရန်
+            const m_dae_r = s.match(new RegExp(`^(.*?)\\s*ဒဲ့\\s*(\\d+)\\s*[\\/\\-]?\\s*${reverseSymbols}\\s*(\\d+)\\s*$`, 'i'));
+
+            const m1 = s.match(new RegExp(`^(.*?)\\s+(\\d+)\\s*${reverseSymbols}\\s*(\\d+)\\s*$`, 'i'));
+            const m2 = s.match(new RegExp(`^(.*?)\\s*${reverseSymbols}\\s*(\\d+)\\s+(\\d+)\\s*$`, 'i'));
+            const m3 = s.match(new RegExp(`^(.*?)\\s*${reverseSymbols}\\s*(\\d+)\\s*$`, 'i'));
+            const m4 = s.match(new RegExp(`^(.*?)\\s+(\\d+)\\s*${reverseSymbols}\\s*$`, 'i'));
+            const m5_spaced = s.match(/^(.*?)\s+(?:ဒဲ့|-|=)?\s*(\d+)$/i);
+            const m5_dae = s.match(/^(.*?)\s*ဒဲ့\s*(\d+)$/i);
+            const m6_char = s.match(/^(.*?)[^\d\-\/\s]\s*(\d+)$/i);
+
+            // --- m_dae_r ကို ထိပ်ဆုံးမှ စစ်ဆေးပေးပါ ---
+            if (m_dae_r) { pref = m_dae_r[1]; dA = parseInt(m_dae_r[2], 10); rA = parseInt(m_dae_r[3], 10); }
+            else if (m1) { pref = m1[1]; dA = parseInt(m1[2], 10); rA = parseInt(m1[3], 10); }
+            else if (m2) { pref = m2[1]; dA = parseInt(m2[2], 10); rA = parseInt(m2[3], 10); }
+            else if (m3) { pref = m3[1]; rA = parseInt(m3[2], 10); }
+            else if (m4) { pref = m4[1]; rA = parseInt(m4[2], 10); }
+            else if (m5_spaced) { pref = m5_spaced[1]; dA = parseInt(m5_spaced[2], 10); }
+            else if (m5_dae) { pref = m5_dae[1]; dA = parseInt(m5_dae[2], 10); }
+            else if (m6_char) { pref = m6_char[1]; dA = parseInt(m6_char[2], 10); }
+            else { pref = s; }
+
+            const finalAmount = dA || rA;
+
+            let cp = pref.replace(/[.\-,\s/၊]+/g, ' ').trim();
+            let nms = cp.match(/\d{3}|\d{2}\*|\d\*\d|\*\d{2}/g);
+
+            if (nms) {
+                nms.forEach(m => {
+                    if (m.includes('*')) {
+                        for (let i = 0; i < 10; i++) addD(m.replace('*', i.toString()), finalAmount);
+                    } else if (/^\d{3}$/.test(m)) {
+                        
+                        // ဒဲ့ (dA) ပါရင် ဒဲ့ ကိုအရင်သွင်းမည်၊ မပါမှ R ကိုသွင်းမည်
+                        if (dA > 0) addD(m, dA);
+                        else if (rA > 0) addD(m, rA);
+
+                        // R (rA) ပါရင် ကျန်သော အာ ဂဏန်းများကို rA ဖြင့်သွင်းမည်
+                        if (rA > 0) {
+                            let perms = getPermutations(m);
+                            perms.forEach(p => {
+                                if (p !== m) {
+                                    addD(p, rA);
+                                }
+                            });
+                        }
+                    }
+                });
+            }
+        });
+    });
+
+    if (currentBatch.items.length > 0) {
+        allHistoryBatches[customerName][currentBatch.id] = currentBatch;
+        renderHistoryLog(currentBatch);
+        loadGrid(currentStartDigit);
+        saveData();
+    }
+}
+    function cleanInput(str){ const m = {'၀':'0','၁':'1','၂':'2','၃':'3','၄':'4','၅':'5','၆':'6','၇':'7','၈':'8','၉':'9'}; return str.replace(/[၀-၉]/g, c => m[c]||c); }
+    function checkWin(){ if(document.getElementById('winInput').value.trim().length%3===0) loadGrid(currentStartDigit); }
+    function toggleSidebar(){ document.getElementById('sidebar').classList.toggle('sidebar-active'); document.getElementById('overlay').style.display = document.getElementById('sidebar').classList.contains('sidebar-active') ? 'block' : 'none'; }
+    function toggleRatio(){ const c = document.getElementById('globalRatioCheck'); c.checked = !c.checked; refreshCalculations(); }
+    function refreshCalculations() {
+    // UI မှ တန်ဖိုးများကို ယူခြင်း
+    const limitVal = parseInt(document.getElementById('mainLimit').value) || 0;
+    const isRatio = document.getElementById('globalRatioCheck').checked;
+    const ahSa = parseInt(document.getElementById('settingAhSa').value) || 0;
+
+    let gGross = 0, gKept = 0, aggLedger = {};
+
+    // ၁။ စုစုပေါင်းထိုးကြေး (Grand Total) နှင့် ဂဏန်းတစ်ခုချင်းစီ၏ စုစုပေါင်းကို ရှာခြင်း
+    for (const cn in allLedgerData) {
+        const led = allLedgerData[cn];
+        let cG = 0;
+        for (const n in led) {
+            const a = Number(led[n]) || 0;
+            cG += a;
+            aggLedger[n] = (aggLedger[n] || 0) + a;
+        }
+        gGross += cG; // ဒိုင်၏ စုစုပေါင်း ရောင်းရငွေ (Grand Total)
+    }
+
+    // ၂။ Limit (အထိုင် / Kept) တွက်ချက်ခြင်း 
+    for (const n in aggLedger) {
+        const a = aggLedger[n];
+        const cL = customLimits[n] !== undefined ? customLimits[n] : limitVal;
+        let k = 0;
+
+        if (!isRatio) {
+            k = Math.min(a, cL);
+        } else {
+            const dl = cL * 2;
+            if (a < dl) {
+                k = a - (Math.ceil((a / 2) / 50) * 50);
+            } else {
+                k = cL;
+            }
+        }
+        gKept += k; // ဒိုင်၏ Kept (အိုဗာလစ်မစ် အောက်ကျန်ငွေ)
+    }
+
+    // ၃။ ကော်မရှင် (%) ကို တွက်ချက်ခြင်း 
+    let avgCommPercent = 0;
+    if (customers.length > 0) {
+        let totalPercent = customers.reduce((sum, c) => sum + (parseFloat(c.percent) || 0), 0);
+        avgCommPercent = totalPercent / customers.length;
+    }
+    const totalCustCom = gKept * (avgCommPercent / 100);
+
+    // ၄။ အစ်ကို တောင်းဆိုထားသော ဖော်မြူလာများ တွက်ချက်ခြင်း
+    const dealerNet = gKept - totalCustCom; // (က) Net = Limit (Kept) - Customer %
+    const maxRisk = dealerNet - (limitVal * ahSa); // (ခ) Max Risk = Net - (Limit * Ah Sa)
+
+    // ==========================================
+    // ၅။ ရွေးချယ်ထားသော Customer တစ်ဦးချင်းစီအတွက် တွက်ချက်ခြင်း (Gross အတွက်)
+    // ==========================================
+    const activeU = [...customers, { name: TOTAL_CUSTOMER_NAME, percent: 0 }][activeCustomerIndex];
+    let customerGross = 0; // ဖောက်သည်တစ်ဦးချင်းစီ၏ ရောင်းရငွေ (Gross)
+
+    if (activeU.name === TOTAL_CUSTOMER_NAME) {
+        // 'အချုပ် (Total)' ကို ရွေးထားလျှင် Gross သည် Grand Total ဖြစ်မည်
+        customerGross = gGross; 
+    } else {
+        // ဖောက်သည်တစ်ယောက်ချင်းစီကို ရွေးထားလျှင် သူ၏ ရောင်းရငွေကိုသာ ပြမည်
+        const led = allLedgerData[activeU.name] || {};
+        customerGross = Object.values(led).reduce((a, b) => a + Number(b), 0);
+    }
+
+    // ==========================================
+    // ၆။ UI များပေါ်တွင် ပြသခြင်း
+    // ==========================================
+
+    // (က) ညာဘက်အပေါ်ဆုံး Grand Total (အမည်းရောင်အကွက်ထဲက)
+    const grandTotalEl = document.getElementById('grandTotalDisplay');
+    if (grandTotalEl) grandTotalEl.innerText = gGross.toLocaleString();
+
+    // (ခ) 💰 Gross (ဖောက်သည်တစ်ဦးချင်းစီ၏ ရောင်းရငွေ) - ဤနေရာတွင် customerGross ကို သုံးပါသည်
+    const grossEl = document.getElementById('totalAmountDisplay');
+    if (grossEl) grossEl.innerText = customerGross.toLocaleString();
+
+    // (ဂ) 📥 Kept (ဒိုင်၏ အထိုင်ကျန်ငွေ / Limit)
+    const keptEl = document.getElementById('keptAmountDisplay');
+    if (keptEl) keptEl.innerText = gKept.toLocaleString();
+
+    // (ဃ) 💵 Net (ဒိုင်၏ အသားတင်)
+    const netEl = document.getElementById('netAmountDisplay');
+    if (netEl) netEl.innerText = Math.round(dealerNet).toLocaleString();
+    
+    // (င) 📉 Max Risk (ဒိုင်၏ အဆိုးဆုံး အရှုံး)
+    const rEl = document.getElementById('profitAndLossDisplay'); 
+    if (rEl) {
+        rEl.innerText = Math.round(maxRisk).toLocaleString();
+        rEl.style.color = maxRisk < 0 ? "#e74c3c" : "#27ae60"; 
+    }
+}
+    function generateTabs(){ const c = document.getElementById('gridTabs'); c.innerHTML=''; for(let i=0;i<10;i++){ const b=document.createElement('button'); b.className='grid-tab-btn'; b.textContent=`${i}--`; b.onclick=()=>loadGrid(i); c.appendChild(b); } }
+    function loadGrid(sd) {
+        currentStartDigit = sd; document.querySelectorAll('#gridTabs .grid-tab-btn').forEach((b,i)=>b.classList.toggle('active',i===sd));
+        const container = document.getElementById('numberContainer'); container.innerHTML = '';
+        const winNum = document.getElementById('winInput').value.trim();
+        let twats = []; if(winNum.length===3){ const wi = parseInt(winNum); twats = [...new Set([((wi-1+1000)%1000).toString().padStart(3,'0'), ((wi+1)%1000).toString().padStart(3,'0'), ...getPermutations(winNum).filter(p=>p!==winNum)])]; }
+        const activeU = [...customers, { name: TOTAL_CUSTOMER_NAME, percent: 0 }][activeCustomerIndex];
+        let dL = {}; if (activeU.name === TOTAL_CUSTOMER_NAME) { for(const cn in allLedgerData){ const l=allLedgerData[cn]; for(const n in l) dL[n] = (dL[n]||0)+l[n]; } } else dL = allLedgerData[activeU.name] || {};
+        for (let i=0; i<100; i++) {
+            const n = sd + i.toString().padStart(2,'0'); const a = dL[n] || 0; const d = document.createElement('div');
+            const cL = customLimits[n]; const isB = cL === 0; const hasCL = cL !== undefined;
+            const isW = (winNum === n); const isT = twats.includes(n);
+            let sC = isW ? 'winning' : (isT ? 'twat-highlight' : (a > 0 ? 'has-data' : ''));
+            d.className = `num-box ${sC} ${hasCL ? 'custom-limit-style' : ''}`;
+            d.onclick = () => openLimitModal(n);
+            d.innerHTML = `${hasCL?`<div style="font-size:7px;color:red;position:absolute;top:1px;left:1px;font-weight:bold;">L:${cL}</div>`:''}<span class="num-val" style="${isB?'text-decoration:line-through;color:#aaa':''}">${n}</span><span class="amt-val">${a>0?a.toLocaleString():'-'}</span>`;
+            container.appendChild(d);
+        }
+        refreshCalculations();
+    }
+    function renderCustomerList() {
+    const hT = document.getElementById('customerTabs');
+    const sL = document.getElementById('customerList');
+    hT.innerHTML = '';
+    sL.innerHTML = '';
+    
+    // ဖောက်သည်အားလုံးနှင့် 'အချုပ်' ကို ပေါင်းစပ်ခြင်း
+    const allOpts = [...customers, { name: TOTAL_CUSTOMER_NAME, percent: 0 }];
+    
+    allOpts.forEach((c, i) => {
+        const act = activeCustomerIndex === i;
+        const isT = (c.name === TOTAL_CUSTOMER_NAME);
+        
+        // --- ၁။ အပေါ်က Tab များ (Tabs) ---
+        const t = document.createElement('div');
+        t.className = `cust-tab ${act ? 'active' : ''}`;
+        t.textContent = c.name;
+        t.onclick = () => selectCustomer(i);
+        hT.appendChild(t);
+        
+        // --- ၂။ ဘေးဘောင်က စာရင်း (List Item) ---
+        let d = document.createElement('div');
+        d.className = `cust-item ${act ? 'active' : ''}`;
+        
+        // ဖောက်သည်အမည်၊ 3D %၊ အတွဲ % နှင့် နေရာ % များကို ဖော်ပြရန်
+        // အချုပ် (Total) မဟုတ်လျှင်သာ % များကို ပြပါမည်
+        let infoHTML = '';
+        if (isT) {
+            infoHTML = `<span class="cust-item-name" onclick="selectCustomer(${i})">${c.name}</span>`;
+        } else {
+            // 3D %, တွဲ % နှင့် နေရာ % များကို အောက်တစ်ကြောင်းတွင် စာလုံးသေးဖြင့် ပြပါမည်
+            infoHTML = `
+                <div class="cust-item-info" onclick="selectCustomer(${i})" style="cursor: pointer;">
+                    <div style="font-weight: bold;">${c.name} (${c.percent}%)</div>
+                    <div style="font-size: 0.85em; color: #666; margin-top: 2px;">
+                        တွဲ(${c.pairCommission || 0}%) နေရာ(${c.posCommission || 0}%)
+                    </div>
+                </div>
+                <span class="cust-item-del" onclick="removeCustomer(${i})">&times;</span>
+            `;
+        }
+        
+        d.innerHTML = infoHTML;
+        sL.appendChild(d);
+    });
+}
+    function selectCustomer(i, init=false) {
+    // ၁။ ရွေးချယ်လိုက်သော Index ကို မှတ်သားပါ
+    activeCustomerIndex = i; 
+    
+    // ၂။ ဖောက်သည်အားလုံးနှင့် 'အချုပ်' ကို ပေါင်းစပ်ပါ
+    const allOpts = [...customers, { name: TOTAL_CUSTOMER_NAME, percent: 0 }]; 
+    const u = allOpts[i]; 
+    const isT = (u.name === TOTAL_CUSTOMER_NAME);
+    
+    // ၃။ Profile အမည်ကို Update လုပ်ပါ (ဥပမာ - 👤 ကိုကို (15%))
+    const displayUserName = document.getElementById('displayUserName');
+    if (displayUserName) {
+        displayUserName.innerText = `👤 ${u.name} ${isT ? '' : `(${u.percent}%)`}`;
+    }
+
+    // ၄။ အချုပ် (Total) ဖြစ်လျှင် Input များကို ပိတ်ပါ
+    const settingOver = document.getElementById('settingOver');
+    if (settingOver) settingOver.disabled = isT;
+
+    const mi = document.getElementById('mainInput'); 
+    if (mi) {
+        mi.disabled = isT; 
+        mi.placeholder = isT ? "စာရင်းချုပ် (Total) တွင် စာရိုက်၍မရပါ" : "Enter commands..."; 
+        mi.style.backgroundColor = isT ? "#f8f9fa" : "white";
+    }
+
+    // ၅။ (အရေးကြီး) အပေါ် Tab များနှင့် ဘေးစာရင်းများကို အပြာရောင် နေရာရွှေ့ရန် UI ပြန်ဆွဲပါ
+    // မှတ်ချက် - init အခြေအနေမရွေး အမြဲတမ်း Update လုပ်ရပါမည်။
+    renderCustomerList(); 
+
+    // ၆။ ကနဦးစဖွင့်ခြင်း (init) မဟုတ်လျှင် Grid နှင့် History ကို Update လုပ်ပါ
+    if (!init) { 
+        loadGrid(currentStartDigit); 
+        
+        // (ပြင်ဆင်ချက်) renderActiveCustomerHistory() အစား အသစ်ရေးထားသော renderHistoryLog() ကို သုံးပါ
+        if (typeof renderHistoryLog === 'function') {
+            renderHistoryLog(); 
+        }
+    }         
+}
+    function addCustomer() {
+    // UI (Input Box) များမှ တန်ဖိုးများကို ဆွဲထုတ်ခြင်း
+    const nI = document.getElementById('newCustName');
+    const pI = document.getElementById('newCustPercent');
+    
+    // (အသစ်တိုးထားသော အတွဲ နှင့် နေရာ ကော်မရှင် Input များကို ယူပါသည်)
+    const pairI = document.getElementById('pairCommission'); 
+    const posI = document.getElementById('posCommission');
+
+    const n = nI.value.trim();
+    const p = parseInt(pI.value);
+    
+    // (အသစ်တိုးထားသော တန်ဖိုးများကို ကိန်းဂဏန်း (Number) အဖြစ် ပြောင်းပါသည်)
+    const pairP = parseInt(pairI.value) || 0;
+    const posP = parseInt(posI.value) || 0;
+
+    // အမည်နှင့် 3D ကော်မရှင် ပါရှိရပါမည်
+    if (n && !isNaN(p)) {
+        // Customers Array ထဲသို့ အသစ်တိုးထားသော ကော်မရှင်များပါ ထည့်သွင်းသိမ်းဆည်းခြင်း
+        customers.push({ 
+            name: n, 
+            percent: p,             // မူလ 3D ကော်မရှင်
+            pairCommission: pairP,  // အတွဲ ကော်မရှင် (%)
+            posCommission: posP     // နေရာ/အထိုင် ကော်မရှင် (%)
+        });
+
+        // ဖောက်သည်အသစ်အတွက် Ledger နှင့် History သိမ်းရန် နေရာယူခြင်း
+        allLedgerData[n] = {};
+        allHistoryBatches[n] = {};
+
+        // Input Box များကို ပြန်လည်ရှင်းလင်းခြင်း
+        nI.value = '';
+        pI.value = '';
+        pairI.value = '0'; // default 0 အဖြစ် ပြန်ထားပါသည်
+        posI.value = '0'; // default 0 အဖြစ် ပြန်ထားပါသည်
+
+        // UI ကို Update လုပ်ခြင်းနှင့် ရွေးချယ်ခြင်း
+        renderCustomerList();
+        selectCustomer(customers.length - 1);
+        saveData(); // အချက်အလက်များ သိမ်းဆည်းခြင်း
+    }
+}
+    function removeCustomer(i) { if(customers.length<=1)return; if(confirm("Delete customer?")){ const n=customers[i].name; customers.splice(i,1); delete allLedgerData[n]; delete allHistoryBatches[n]; activeCustomerIndex=0; selectCustomer(0); saveData(); } }
+    function openLimitModal(n){ document.getElementById('targetNum').innerText=n; document.getElementById('newLimitInput').value=(customLimits[n]!==undefined)?customLimits[n]:""; document.getElementById('customLimitModal').style.display='flex'; document.getElementById('newLimitInput').focus(); }
+    function closeLimitModal(){ document.getElementById('customLimitModal').style.display='none'; }
+    function saveCustomLimit(){ const n=document.getElementById('targetNum').innerText; const v=document.getElementById('newLimitInput').value; if(v==="")return; customLimits[n]=parseInt(v); closeLimitModal(); loadGrid(currentStartDigit); saveData(); }
+    function resetToGlobalLimit(){ const n=document.getElementById('targetNum').innerText; delete customLimits[n]; closeLimitModal(); loadGrid(currentStartDigit); saveData(); }
+    function doCopy(t,m){ const ta=document.createElement("textarea"); ta.value=t; ta.style.position="fixed"; ta.style.left="-999px"; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); alert(m); }
+    function copyUserCopy(){
+        const u = [...customers, {name:TOTAL_CUSTOMER_NAME}][activeCustomerIndex]; let t = `Name: ${u.name}\nDate: ${new Date().toLocaleDateString()}\n----------------\n`; let tot = 0;
+        if(u.name===TOTAL_CUSTOMER_NAME){ for(const n in allHistoryBatches){ Object.values(allHistoryBatches[n]).forEach(b=>{ t+=`${b.inputText}\n`; tot+=b.items.reduce((s,i)=>s+i.amt,0); }); } }
+        else { const h = allHistoryBatches[u.name] || {}; Object.values(h).sort((a,b)=>b.id-a.id).forEach(b=>{ t+=`${b.inputText}\n`; tot+=b.items.reduce((s,i)=>s+i.amt,0); }); }
+        t+=`----------------\nTotal: ${tot.toLocaleString()}`; doCopy(t,"📜 User Copy Copied!");
+    }
+    // ၁။ ပတ်လည်ရှာသည့် Function ကို ပိုမိုခိုင်မာအောင် ပြင်ဆင်ခြင်း
+    // ဒီခေါင်းစဉ်လေး တစ်နေရာတည်း နာမည်ချိန်းလိုက်ရုံပါပဲ
+    function get3DPermutations(num) { 
+
+    let results = new Set();
+
+    let s = String(num).trim();
+
+    if(s.length > 3) return [s]; 
+    
+    let arr = s.padStart(3, '0').split('');
+    
+    for (let i = 0; i < 3; i++) {
+        for (let j = 0; j < 3; j++) {
+            if (i === j) continue;
+            for (let k = 0; k < 3; k++) {
+                if (i === k || j === k) continue;
+                results.add(arr[i] + arr[j] + arr[k]);
+            }
+        }
+    }
+
+    return Array.from(results);
+}
+    function copyATinCopy() {
+    try {
+        const mainLimitEl = document.getElementById('mainLimit');
+        const ratioCheckEl = document.getElementById('globalRatioCheck');
+        
+        if (!mainLimitEl) return alert("Error: Limit input not found.");
+        const limitVal = parseInt(mainLimitEl.value) || 0;
+        const isRatio = ratioCheckEl ? ratioCheckEl.checked : false;
+        let aggregateLedger = {};
+        
+        if (typeof allLedgerData === 'undefined') return alert("Data မရှိသေးပါခင်ဗျာ။");
+        
+        for (const name in allLedgerData) {
+            const ledger = allLedgerData[name];
+            for (const num in ledger) {
+                const amt = Number(ledger[num]) || 0;
+                if (amt > 0) aggregateLedger[num] = (aggregateLedger[num] || 0) + amt;
+            }
+        }
+        
+        let aTinLedger = {}, totalATinAmount = 0;
+        for (const [num, amt] of Object.entries(aggregateLedger)) {
+            let overAmount = 0;
+            let cL = limitVal;
+            if (typeof customLimits !== 'undefined' && customLimits[num] !== undefined) {
+                cL = customLimits[num];
+            }
+            if (!isRatio) {
+                if (amt > cL) overAmount = amt - cL;
+            } else {
+                const doubleLimit = cL * 2;
+                if (amt < doubleLimit) {
+                    overAmount = Math.ceil((amt / 2) / 50) * 50; 
+                } else {
+                    overAmount = amt - cL;
+                }
+            }
+            if (overAmount > 0) {
+                aTinLedger[num] = overAmount;
+                totalATinAmount += overAmount;
+            }
+        }
+        
+        if (totalATinAmount === 0) return alert("အတင်စာရင်း မရှိပါခင်ဗျာ။");
+        
+        // --- စာသားပုံစံ ထုတ်ယူသည့်အပိုင်း ---
+        let groupedByAmt = {};
+        for (const [num, amt] of Object.entries(aTinLedger)) {
+            if (!groupedByAmt[amt]) groupedByAmt[amt] = [];
+            groupedByAmt[amt].push(num);
+        }
+        
+        let text = `📦 ဒိုင်ချုပ် (အတင်စာရင်း)\nMode: ${isRatio ? "အချိုးကျ" : "ပုံမှန်"} | Limit: ${limitVal}\n----------------\n`;
+        
+        const sortedAmounts = Object.keys(groupedByAmt).sort((a, b) => Number(b) - Number(a));
+        
+        sortedAmounts.forEach(amt => {
+            let numsArray = [...groupedByAmt[amt]]; 
+            let numSet = new Set(numsArray);
+            
+            let straightList = []; // ဒဲ့ ဂဏန်းများ သိမ်းရန်
+            let rList = [];        // R ဂဏန်းများ သိမ်းရန်
+            
+            while (numsArray.length > 0) {
+                let currentNum = numsArray[0];
+                let perms = getPermutations(currentNum);
+                
+                // ပတ်လည်ဂဏန်းအားလုံး တူညီသော Amount ထဲမှာ ရှိမရှိ စစ်သည်
+                let hasAllPerms = perms.every(p => numSet.has(p));
+                
+                if (hasAllPerms && perms.length > 1) {
+                    // R ဂဏန်းဖြစ်လျှင် rList ထဲထည့်မည်
+                    rList.push(currentNum);
+                    perms.forEach(p => {
+                        numSet.delete(p);
+                        let idx = numsArray.indexOf(p);
+                        if (idx > -1) numsArray.splice(idx, 1);
+                    });
+                } else {
+                    // ဒဲ့ ဂဏန်းဖြစ်လျှင် straightList ထဲထည့်မည်
+                    straightList.push(currentNum);
+                    numSet.delete(currentNum);
+                    numsArray.shift();
+                }
+            }
+            
+            let formattedAmt = Number(amt).toLocaleString();
+            
+            // ဒဲ့ (Straight) ဂဏန်းများရှိလျှင် အရင်ထုတ်မည်
+            if (straightList.length > 0) {
+                text += `${straightList.join(', ')} - ${formattedAmt}\n`;
+            }
+            
+            // အာ (R) ဂဏန်းများရှိလျှင် သီးသန့်တစ်ကြောင်း ထပ်ထုတ်မည် (ဥပမာ: 889, 557 R 300)
+            if (rList.length > 0) {
+                text += `${rList.join(', ')} R ${formattedAmt}\n`;
+            }
+        });
+        
+        text += `----------------\nTotal A Tin: ${totalATinAmount.toLocaleString()}`;
+        
+        // Clipboard ကူးယူခြင်း
+        if (typeof doCopy === 'function') {
+            doCopy(text, "📤 အတင်စာရင်း (Total) ကို ကူးယူပြီးပါပြီ။");
+        } else {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            alert("📤 အတင်စာရင်း (Total) ကို ကူးယူပြီးပါပြီ။");
+        }
+    } catch (error) {
+        console.error("A Tin Copy Error:", error);
+        alert("Error: " + error.message);
+    }
+}
+    function exportImage() {
+    const winInput = document.getElementById('winInput');
+    const winNum = winInput ? winInput.value.trim() : "";
+    if (winNum.length !== 3) return alert("Win ဂဏန်းအရင်ရိုက်ပါ။");
+
+    const ahSa = parseInt(document.getElementById('settingAhSa').value) || 0;
+    const pairAhSa = parseInt(document.getElementById('pairAhSaInput').value) || 0;
+    const posAhSa = parseInt(document.getElementById('posAhSaInput').value) || 0;
+
+    const wi = parseInt(winNum);
+    const h = winNum[0], m = winNum[1], t = winNum[2];
+
+    const twats = [...new Set([((wi - 1 + 1000) % 1000).toString().padStart(3, '0'), ((wi + 1) % 1000).toString().padStart(3, '0'), ...getPermutations(winNum).filter(p => p !== winNum)])];
+
+    let htmlTable = `<div id="cap" style="padding:20px;background:white;width:950px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:15px;font-weight:bold;">
+            <span>📅 ${new Date().toLocaleDateString()}</span>
+            <span style="font-size:24px;color:#e67e22;">🏆 Win: ${winNum}</span>
+            <span>ဒဲ့:${ahSa} / တွဲ:${pairAhSa} / နေရာ:${posAhSa}</span>
+        </div>
+        <table class="pl-table" style="width:100%; border-collapse: collapse; text-align: center;">
+            <thead>
+                <tr style="background: #2c3e50; color: white;">
+                    <th style="padding:10px;">Name</th>
+                    <th>Total</th>
+                    <th>Net(Int)</th>
+                    <th>D (ဒဲ့)</th>
+                    <th>T (တွဒ်)</th>
+                    <th>W (တွဲ)</th>
+                    <th>P (နေရာ)</th>
+                    <th>P/L</th>
+                </tr>
+            </thead>
+            <tbody>`;
+
+    let gT = 0, gN = 0, gDB = 0, gDP = 0, gTB = 0, gTP = 0, gWB = 0, gWP = 0, gPB = 0, gPP = 0, gPL = 0;
+
+    customers.forEach(c => {
+        const led = allLedgerData[c.name] || {};
+        let t3D = 0, tPair = 0, tPos = 0;
+        for (let num in led) {
+            let amt = Number(led[num]);
+            if (num.includes('_W')) tPair += amt;
+            else if (num.includes('_H') || num.includes('_M') || num.includes('_T')) tPos += amt;
+            else if (num.length === 3) t3D += amt;
+        }
+        const totalBet = t3D + tPair + tPos;
+        const totalComm = (t3D * (c.percent / 100)) + (tPair * ((c.pairCommission || 0) / 100)) + (tPos * ((c.posCommission || 0) / 100));
+        const netIntake = totalBet - totalComm;
+
+        const db = Number(led[winNum]) || 0; const dp = db * ahSa;
+        let tb = 0; twats.forEach(n => tb += (Number(led[n]) || 0)); const tp = tb * 10;
+        let wb = 0; let possiblePairs = [`${h}${m}_W`, `${h}${t}_W`, `${m}${t}_W`, `${m}${h}_W`, `${t}${h}_W`, `${t}${m}_W` ];
+        possiblePairs.forEach(p => wb += (Number(led[p]) || 0)); const wp = wb * pairAhSa;
+        let pb = (Number(led[`${h}_H`]) || 0) + (Number(led[`${m}_M`]) || 0) + (Number(led[`${t}_T`]) || 0); const pp = pb * posAhSa;
+
+        const totalPayout = dp + tp + wp + pp;
+        const pl = netIntake - totalPayout;
+
+        gT += totalBet; gN += netIntake; gDB += db; gDP += dp; gTB += tb; gTP += tp; gWB += wb; gWP += wp; gPB += pb; gPP += pp; gPL += pl;
+
+        // --- (အသစ်) ထိုးကြေးကို အနီရောင်၊ အလျော်အစားကို Bold ဖြင့် ပြသခြင်း ---
+        const formatVal = (bet, payout) => payout > 0 ? `<span style="font-size:0.85em;color:red;">(${bet.toLocaleString()})</span><br><b style="font-size:1.1em;">${payout.toLocaleString()}</b>` : '0';
+
+        htmlTable += `<tr>
+            <td style="padding:10px; text-align:left;">${c.name}</td>
+            <td>${totalBet.toLocaleString()}</td>
+            <td>${Math.round(netIntake).toLocaleString()}</td>
+            <td>${formatVal(db, dp)}</td>
+            <td>${formatVal(tb, tp)}</td>
+            <td>${formatVal(wb, wp)}</td>
+            <td>${formatVal(pb, pp)}</td>
+            <td style="font-weight:bold;color:${pl >= 0 ? 'green' : 'red'}">${Math.round(pl).toLocaleString()}</td>
+        </tr>`;
+    });
+
+    // Footer အပိုင်းတွင်လည်း အနီရောင် ထည့်သွင်းခြင်း
+    const formatTotal = (bet, payout) => payout > 0 ? `<span style="color:red;">(${bet.toLocaleString()})</span><br>${payout.toLocaleString()}` : '0';
+    
+    htmlTable += `<tr style="background:#f1c40f;font-weight:bold;">
+        <td>TOTAL</td>
+        <td>${gT.toLocaleString()}</td>
+        <td>${Math.round(gN).toLocaleString()}</td>
+        <td>${formatTotal(gDB, gDP)}</td>
+        <td>${formatTotal(gTB, gTP)}</td>
+        <td>${formatTotal(gWB, gWP)}</td>
+        <td>${formatTotal(gPB, gPP)}</td>
+        <td style="color:${gPL >= 0 ? 'green' : 'red'}">${Math.round(gPL).toLocaleString()}</td>
+    </tr></tbody></table></div>`;
+
+    const ic = document.getElementById('imageContainer');
+    ic.innerHTML = htmlTable;
+    document.getElementById('imageModal').style.display = 'flex';
+
+    html2canvas(document.getElementById('cap'), { scale: 2 }).then(can => {
+        const img = can.toDataURL();
+        ic.innerHTML = `<img src="${img}" style="width:100%; border-radius:8px;">`;
+        document.getElementById('downloadBtn').onclick = () => {
+            const l = document.createElement('a');
+            l.download = `Report_${winNum}.png`;
+            l.href = img;
+            l.click();
+        };
+    });
+}
+    
+    function renderActiveCustomerHistory(){ const c=document.getElementById('historyLog'); c.innerHTML=''; const u=customers[activeCustomerIndex]; if(!u)return; const h=allHistoryBatches[u.name]||{}; Object.values(h).sort((a,b)=>a.id-b.id).forEach(b=>addBatchToHistoryUI(b)); }
+    function deleteSelected(){ 
+        const u = customers[activeCustomerIndex]; if(!u)return; const i=document.querySelectorAll('.history-item.selected'); if(i.length===0)return;
+        if(confirm("ရွေးထားသည်များကို ဖျက်မလား?")){ i.forEach(item=>{ const id=item.getAttribute('data-batch-id'); const b=allHistoryBatches[u.name][id]; if(b){ b.items.forEach(d=>{ if(allLedgerData[u.name][d.num]){ allLedgerData[u.name][d.num]-=d.amt; if(allLedgerData[u.name][d.num]<=0)delete allLedgerData[u.name][d.num]; } }); delete allHistoryBatches[u.name][id]; item.remove(); } }); loadGrid(currentStartDigit); saveData(); }
+    }
+    function renderShortcutsUI(){ 
+      const c=document.getElementById('shortcutList'); if(!c)return; c.innerHTML=''; for(const k in shortcuts){ const i=document.createElement('div'); i.className='shortcut-item'; i.innerHTML=`<div class="shortcut-text"><strong>${k}</strong> &rarr; ${shortcuts[k].substring(0,15)}..</div><button class="shortcut-delete-btn" onclick="deleteShortcut('${k}')">&times;</button>`; c.appendChild(i); } }
+    function openShortcutModal(){ 
+      document.getElementById('shortcutModal').style.display='flex'; }
+    function closeShortcutModal(){ 
+      document.getElementById('shortcutModal').style.display='none'; }
+    function saveShortcut(){ 
+      const k=document.getElementById('shortcutName').value.trim().toLowerCase(); const v=document.getElementById('shortcutValue').value.trim(); if(k&&v){ shortcuts[k]=v; renderShortcutsUI(); saveData(); closeShortcutModal(); } }
+    function deleteShortcut(k){ 
+      if(confirm("Delete?")){ delete shortcuts[k]; renderShortcutsUI(); saveData(); } }
+    function clearAllData(){ if(confirm("⚠️ အချက်အလက်အားလုံးကို ရှင်းလင်းမှာ သေချာလား?")){ localStorage.clear(); location.reload(); } }
+    function saveData(){ 
+      const d={allLedger:allLedgerData,allHistory:allHistoryBatches,shortcuts:shortcuts,customers:customers,activeIdx:activeCustomerIndex,customLimits:customLimits,settings:{ahsa:document.getElementById('settingAhSa').value,limit:document.getElementById('mainLimit').value,isRatio:document.getElementById('globalRatioCheck').checked,exportCom:document.getElementById('settingOver').value}}; localStorage.setItem('3dMasterData_V15',JSON.stringify(d)); }
+    function loadData(){ 
+      const r=localStorage.getItem('3dMasterData_V15'); if(r){ try{ const d=JSON.parse(r); allLedgerData=d.allLedger||{}; allHistoryBatches=d.allHistory||{}; shortcuts=d.shortcuts||{}; customLimits=d.customLimits||{}; customers=d.customers&&d.customers.length>0?d.customers:customers; activeCustomerIndex=d.activeIdx||0; if(d.settings){ document.getElementById('settingAhSa').value=d.settings.ahsa; document.getElementById('mainLimit').value=d.settings.limit; document.getElementById('globalRatioCheck').checked=d.settings.isRatio||false; document.getElementById('settingOver').value=d.settings.exportCom||10; } }catch(e){console.error(e)}} }
+    function doCopy(text, successMsg) {
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(() => {
+                alert(successMsg);
+            }).catch(() => {
+                fallbackCopy(text, successMsg);
+            });
+        } else {
+            fallbackCopy(text, successMsg);
+        }
+    }
+    function fallbackCopy(text, successMsg) {
+        const textArea = document.createElement("textarea");
+        textArea.value = text;
+        textArea.style.position = "fixed";
+        textArea.style.left = "-9999px";
+        textArea.style.top = "0";
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        try {
+            document.execCommand('copy');
+            alert(successMsg);
+        } catch (err) {
+            alert("ကူးယူ၍ မရပါဘူးခင်ဗျာ။");
+        }
+        document.body.removeChild(textArea);
+    }
+    function calculateWinLossReport(winNum) {
+    if (!winNum || winNum.length !== 3) return alert("ပေါက်ဂဏန်း (၃) လုံး မှန်ကန်စွာရိုက်ပါ။");
+
+    // --- (အသစ်) UI (Input Box) များမှ အလျော်အစား (Ah Sa) တန်ဖိုးများကို ရယူခြင်း ---
+    const uiMainAhSa = parseFloat(document.getElementById('mainAhSaInput').value) || 0;
+    const uiPairAhSa = parseFloat(document.getElementById('pairAhSaInput').value) || 0;
+    const uiPosAhSa = parseFloat(document.getElementById('posAhSaInput').value) || 0;
+
+    const h = winNum[0], m = winNum[1], t = winNum[2];
+    let finalReport = [];
+
+    customers.forEach(cust => {
+        let ledger = allLedgerData[cust.name] || {};
+        let report = { name: cust.name, totalBet: 0, totalWin: 0, totalComm: 0, netResult: 0 };
+
+        for (let num in ledger) {
+            let amt = ledger[num];
+            report.totalBet += amt;
+
+            // ၁။ ပုံမှန် 3D (ဒဲ့) တွက်ခြင်း
+            if (num.length === 3 && !num.includes('_')) {
+                if (num === winNum) report.totalWin += (amt * uiMainAhSa); // UI မှယူထားသော အလျော်အစားကို သုံးပါသည်
+                report.totalComm += (amt * (cust.percent / 100));
+            }
+
+            // ၂။ အတွဲ (Pair) တွက်ခြင်း
+            else if (num.includes('_W')) {
+                let possiblePairs = [`${h}${m}_W`, `${h}${t}_W`, `${m}${t}_W`, `${m}${h}_W`, `${t}${h}_W`, `${t}${m}_W` ];
+                if (possiblePairs.includes(num)) {
+                    report.totalWin += (amt * uiPairAhSa); // UI မှယူထားသော အတွဲအလျော်ကို သုံးပါသည်
+                }
+                report.totalComm += (amt * ((cust.pairCommission || 0) / 100));
+            }
+
+            // ၃။ နေရာ/အထိုင် (Position) တွက်ခြင်း
+            else if (num.includes('_H') || num.includes('_M') || num.includes('_T')) {
+                if (num === `${h}_H` || num === `${m}_M` || num === `${t}_T`) {
+                    report.totalWin += (amt * uiPosAhSa); // UI မှယူထားသော နေရာအလျော်ကို သုံးပါသည်
+                }
+                report.totalComm += (amt * ((cust.posCommission || 0) / 100));
+            }
+        }
+
+        report.netResult = (report.totalWin + report.totalComm) - report.totalBet;
+        finalReport.push(report);
+    });
+
+    displayReportUI(finalReport, winNum);
+}
+    function handleSaveData() {
+    // လက်ရှိ ရှိနေတဲ့ saveData() function ကို လှမ်းခေါ်ပါမယ်
+    try {
+        saveData(); 
+        
+        // သိမ်းပြီးကြောင်း သိသာအောင် Alert ပေးခြင်း (သို့မဟုတ်) Toast ပြခြင်း
+        alert("✅ စာရင်းအားလုံးကို သိမ်းဆည်းပြီးပါပြီ။");
+        
+        // သိမ်းပြီးရင် Input Box ကို ပြန်ရှင်းပေးခြင်း
+        const input = document.getElementById('mainInput');
+        if(input) input.value = '';
+        
+    } catch (error) {
+        console.error("Save Error:", error);
+        alert("❌ သိမ်းဆည်းရာတွင် အမှားအယွင်းရှိပါသည်။");
+    }
+}
+    // မှတ်တမ်း Modal ကို ဖွင့်ပြီး စာရင်းများပြခြင်း
+    function viewHistory() {
+    const historyModal = document.getElementById('historyModal'); 
+    if (!historyModal) return alert("မှတ်တမ်း Modal မရှိသေးပါ။");
+
+    const container = document.getElementById('historyListContainer');
+    container.innerHTML = ''; 
+
+    // သိမ်းထားသော မှတ်တမ်းများကို ခေါ်ယူခြင်း
+    let backups = JSON.parse(localStorage.getItem('3dPro_Backups') || '[]');
+    
+    // အသစ်ဆုံးကို အပေါ်မှာထားရန် ပြောင်းပြန်လှန်မည်
+    backups.reverse();
+
+    if (backups.length === 0) {
+        container.innerHTML = '<div style="padding:30px; text-align:center; color:#999; font-size: 16px;">သိမ်းဆည်းထားသော မှတ်တမ်း မရှိသေးပါ။</div>';
+    } else {
+        backups.forEach(b => {
+            const div = document.createElement('div');
+            // List Item အတွက် Style များ
+            div.style = "padding:15px; border-bottom:1px solid #eee; display:flex; justify-content:space-between; align-items:center; background: #05F796; transition: background 0.2s;";
+            
+            // Mouse တင်လျှင် အရောင်ပြောင်းရန်
+            div.onmouseover = function() { this.style.backgroundColor = '#f9f9f9'; }
+            div.onmouseout = function() { this.style.backgroundColor = '#fff'; }
+            
+            div.innerHTML = `
+                <!-- ဘယ်ဘက်အပိုင်း (အမည်နှင့် အချိန်) -->
+                <div style="flex:1;">
+                    <div style="font-weight:bold; font-size:16px; color:#2c3e50; margin-bottom:5px;">
+                        📂 ${b.name}
+                    </div>
+                    <div style="font-size:12px; color:#7f8c8d;">
+                        <i class="far fa-clock"></i> ${new Date(b.id).toLocaleString()}
+                    </div>
+                </div>
+                
+                <!-- ညာဘက်အပိုင်း (ပြန်ဖွင့်မည် နှင့် ဖျက်မည် ခလုတ်များ) -->
+                <div style="display: flex; gap: 10px;">
+                    <!-- ပြန်ဖွင့်မည် ခလုတ် -->
+                    <button onclick="loadSnapshot(${b.id})" title="ဒီမှတ်တမ်းကို ပြန်ဖွင့်ရန်" 
+                            style="background:#27ae60; color:white; border:none; border-radius:6px; padding:8px 15px; cursor:pointer; font-size: 14px; font-weight: bold; display: flex; align-items: center; gap: 5px; box-shadow: 0 2px 4px rgba(39, 174, 96, 0.3);">
+                        <i class="fas fa-folder-open"></i> ဖွင့်မည်
+                    </button>
+                    
+                    <!-- ဖျက်မည် ခလုတ် -->
+                    <button onclick="deleteSnapshot(${b.id})" title="မှတ်တမ်းကို အပြီးဖျက်ရန်" 
+                            style="background:#e74c3c; color:white; border:none; border-radius:6px; padding:8px 15px; cursor:pointer; font-size: 14px; font-weight: bold; display: flex; align-items: center; gap: 5px; box-shadow: 0 2px 4px rgba(231, 76, 60, 0.3);">
+                        <i class="fas fa-trash-alt"></i> ဖျက်မည်
+                    </button>
+                </div>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    historyModal.style.display = 'flex';
+}
+    // အရင်ရှိနေတဲ့ renderHistoryLog အဟောင်းရှိရင် ဖျက်ပြီး ဒါကို အစားထိုးပါ
+    function renderHistoryLog() {
+    const searchInput = document.getElementById('historySearch');
+    // Search Box မရှိခဲ့ရင် (သို့မဟုတ်) တန်ဖိုးမရှိရင် အလွတ် (empty string) ယူပါမည်
+    const searchVal = searchInput ? searchInput.value.toLowerCase().trim() : ''; 
+
+    const logContainer = document.getElementById('historyLog');
+    if (!logContainer) return; // historyLog အကွက် မရှိရင် အလုပ်မလုပ်ပါ
+
+    logContainer.innerHTML = ''; // အဟောင်းတွေကို ရှင်းထုတ်ပါမည်
+
+    const activeCust = customers[activeCustomerIndex].name;
+    const batches = allHistoryBatches[activeCust] || {};
+
+    // မှတ်တမ်းများကို အသစ်ဆုံးကို အပေါ်ရောက်အောင် စီပါမည်
+    const batchKeys = Object.keys(batches).reverse();
+
+    let foundCount = 0;
+
+    batchKeys.forEach(id => {
+        const batch = batches[id];
+        const inputText = batch.inputText || '';
+        
+        // --- Search Logic ---
+        // Search ထဲမှာ ဘာမှမရိုက်ထားရင် (သို့မဟုတ်) ရိုက်ထားတဲ့ စာသား ပါဝင်နေရင်
+        if (searchVal === '' || inputText.toLowerCase().includes(searchVal)) {
+            foundCount++;
+            
+            // --- မူလ addBatchToHistoryUI အတိုင်း တစ်ပုံစံတည်း တည်ဆောက်ခြင်း ---
+            const e = document.createElement('div');
+            e.className = 'history-item'; // CSS အလုပ်လုပ်ရန်
+            e.textContent = inputText;    // စာသား ဖော်ပြရန်
+            
+            // (အရေးကြီးသည်) မူလ Delete function အလုပ်လုပ်ရန်
+            e.setAttribute('data-batch-id', id); 
+
+            // နှိပ်လိုက်လျှင် ရွေးချယ်ကြောင်း ပြရန်
+            e.onclick = function() {
+                this.classList.toggle('selected');
+            };
+            
+            // logContainer ထဲသို့ ထည့်သွင်းခြင်း (reverse လုပ်ထားပြီးဖြစ်၍ appendChild သုံးပါမည်)
+            logContainer.appendChild(e);
+        }
+    });
+
+    // ရှာလို့ ဘာမှမတွေ့ခဲ့ရင်
+    if (foundCount === 0) {
+        logContainer.innerHTML = '<div style="padding:15px; text-align:center; color:#999; font-size:12px;">မှတ်တမ်း မရှိသေးပါ။</div>';
+    } else {
+        // အသစ်ဝင်လာလျှင် အပေါ်ဆုံးကို Scroll ပြန်တင်ပေးရန်
+        logContainer.scrollTop = 0;
+    }
+}
+    // မှတ်တမ်း Modal ကို ဖွင့်ပြီး စာရင်းများပြခြင်း
+    function viewHistory() {
+    const historyModal = document.getElementById('historyModal'); 
+    if (!historyModal) return alert("မှတ်တမ်း Modal မရှိသေးပါ။");
+
+    const container = document.getElementById('historyListContainer');
+    container.innerHTML = ''; 
+
+    // သိမ်းထားသော မှတ်တမ်းများကို ခေါ်ယူခြင်း
+    let backups = JSON.parse(localStorage.getItem('3dPro_Backups') || '[]');
+    
+    // အသစ်ဆုံးကို အပေါ်မှာထားရန် ပြောင်းပြန်လှန်မည်
+    backups.reverse();
+
+    if (backups.length === 0) {
+        container.innerHTML = '<div style="padding:30px; text-align:center; color:#999;">သိမ်းဆည်းထားသော မှတ်တမ်း မရှိသေးပါ။</div>';
+    } else {
+        backups.forEach(b => {
+            const div = document.createElement('div');
+            div.style = "padding:15px; border-bottom:1px solid #eee; display:flex; justify-content:space-between; align-items:center;";
+            
+            div.innerHTML = `
+                <div style="flex:1; cursor:pointer;" onclick="loadSnapshot(${b.id})" title="ဒီမှတ်တမ်းကို ပြန်ဖွင့်ရန် နှိပ်ပါ">
+                    <div style="font-weight:bold; font-size:15px; color:#2c3e50; margin-bottom:5px;">
+                        📂 ${b.name}
+                    </div>
+                    <div style="font-size:12px; color:#888;">
+                        <i class="far fa-clock"></i> ${new Date(b.id).toLocaleString()}
+                    </div>
+                </div>
+                <button onclick="deleteSnapshot(${b.id})" title="ဖျက်မည်" style="background:#e74c3c; color:white; border:none; border-radius:4px; padding:6px 12px; cursor:pointer; font-size: 13px;">
+                    ဖျက်မည်
+                </button>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    historyModal.style.display = 'flex';
+}
+    // သတ်မှတ်ထားသော မှတ်တမ်းကို အပြီးဖျက်ခြင်း
+    function deleteSnapshot(id) {
+    if(!confirm("ဤမှတ်တမ်းကို အပြီးတိုင် ဖျက်ပစ်မည်မှာ သေချာပါသလား?")) return;
+    
+    let backups = JSON.parse(localStorage.getItem('3dPro_Backups') || '[]');
+    backups = backups.filter(b => b.id !== id);
+    localStorage.setItem('3dPro_Backups', JSON.stringify(backups));
+    
+    viewHistory(); // Modal ကို အသစ်ပြန်ဆွဲမည်
+}
+    function handleSaveData() {
+    // ၁။ သိမ်းမည့် အမည်ကို တောင်းခံခြင်း (ဥပမာ - ၂၅ ရက် မနက်ပိုင်း)
+    let defaultName = new Date().toLocaleString([], {dateStyle: 'short', timeStyle: 'short'});
+    let backupName = prompt("မှတ်တမ်းအမည် ပေးပါ (ဥပမာ - ၂၅ ရက် မနက်ပိုင်း):", defaultName);
+    
+    if (!backupName) return; // Cancel နှိပ်လျှင် မသိမ်းပါ
+
+    // ၂။ လက်ရှိ Data အားလုံးကို စုစည်းခြင်း
+    const currentState = {
+        allLedgerData: allLedgerData,
+        allHistoryBatches: allHistoryBatches,
+        shortcuts: shortcuts,
+        customLimits: customLimits,
+        customers: customers,
+        activeCustomerIndex: activeCustomerIndex
+    };
+
+    // ၃။ LocalStorage ထဲက မှတ်တမ်းဟောင်းများကို ယူခြင်း
+    let backups = JSON.parse(localStorage.getItem('3dPro_Backups') || '[]');
+
+    // ၄။ အသစ်ကို ထပ်ပေါင်းထည့်ခြင်း
+    backups.push({
+        id: Date.now(),
+        name: backupName,
+        data: currentState
+    });
+
+    // ၅။ ပြန်သိမ်းခြင်း
+    localStorage.setItem('3dPro_Backups', JSON.stringify(backups));
+    
+    // လက်ရှိအခြေအနေကိုပါ ပုံမှန်အတိုင်း Save လုပ်ထားပါမည်
+    saveData(); 
+
+    alert("✅ စာရင်းအားလုံးကို '" + backupName + "' အမည်ဖြင့် သိမ်းဆည်းပြီးပါပြီ။");
+}
+    // မှတ်တမ်းဟောင်းကို ပြန်လည် ခေါ်ယူခြင်း
+    function loadSnapshot(id) {
+    if(!confirm("⚠️ သတိပေးချက် ⚠️\n\nဤမှတ်တမ်းဟောင်းကို ပြန်ဖွင့်ပါက ယခုလက်ရှိ ရိုက်ထားသော စာရင်းများ ပျောက်သွားပါမည်။ ဆက်လုပ်မည်လား? (မလုပ်ခင် လက်ရှိစာရင်းကို အရင်သိမ်းထားပါ)")) return;
+    
+    let backups = JSON.parse(localStorage.getItem('3dPro_Backups') || '[]');
+    let snapshot = backups.find(b => b.id === id);
+    
+    if(snapshot && snapshot.data) {
+        let d = snapshot.data;
+        
+        // Data များကို အဟောင်းအတိုင်း ပြန်လည် အစားထိုးခြင်း
+        allLedgerData = d.allLedgerData || {};
+        allHistoryBatches = d.allHistoryBatches || {};
+        shortcuts = d.shortcuts || {};
+        customLimits = d.customLimits || {};
+        customers = d.customers || [{ name: "Mg Mg", percent: 10 }];
+        activeCustomerIndex = d.activeCustomerIndex || 0;
+        
+        // Data ပြန်ချိန်းပြီးကြောင်း Save လိုက်ခြင်း
+        saveData();
+        
+        // UI များကို ပြန်လည် ရေးဆွဲခြင်း
+        renderCustomerList();
+        generateTabs(); 
+        selectCustomer(activeCustomerIndex, true);
+        loadGrid(currentStartDigit);
+        if(typeof renderHistoryLog === 'function') renderHistoryLog();
+        
+        // Modal ကို ပိတ်မည်
+        document.getElementById('historyModal').style.display = 'none';
+        
+        alert("✅ စာရင်းဟောင်းကို ပြန်လည်ဖွင့်လှစ်ပြီးပါပြီ။");
+    }
+}
+// ✨ သင့်ကုဒ်ထဲက <script> ရဲ့ အောက်ဆုံးနားတွင် ကူးထည့်ရန် ကုဒ်အသစ်
+document.addEventListener('input', function(e) {
+    // status-area အကွက်ထဲက Limit ရိုက်တဲ့ Box ကို ရှာဖွေဖမ်းယူခြင်း
+    if (e.target && (e.target.closest('.status-area') || e.target.id === 'limitInput')) {
+        const val = parseInt(e.target.value) || 0;
+        
+        // သင့်ကုဒ်ဟောင်းထဲမှာ ရှိနေနိုင်မယ့် Limit Variable တွေကို အလိုအလျောက် Update လုပ်ပေးခြင်း
+        if (typeof defaultLimit !== 'undefined') defaultLimit = val;
+        if (typeof globalLimit !== 'undefined') globalLimit = val;
+        if (typeof currentLimit !== 'undefined') currentLimit = val;
+        if (typeof limitAmount !== 'undefined') limitAmount = val;
+        
+        // အကယ်၍ လူအလိုက် Limit သီးသန့်မှတ်ထားတဲ့ စနစ်ဆိုရင်လည်း ထည့်သွင်းပေးခြင်း
+        try {
+            const activeU = [...customers, { name: TOTAL_CUSTOMER_NAME }][activeCustomerIndex];
+            if (activeU && allLedgerData[activeU.name]) {
+                allLedgerData[activeU.name].limit = val;
+            }
+        } catch(err) {
+            // Error တက်ရင် ကျော်သွားရန်
+        }
+    }
+});
+
+</script>
+<div class="modal-backdrop" id="imageModal" style="z-index: 3000;">
+        <div class="modal-box" style="max-width: 95%; width: auto;">
+            <h3 class="modal-title">📊 Image Preview</h3>
+            <div id="imageContainer" style="margin: 10px 0; max-height: 70vh; overflow: auto; background: #eee; border-radius: 5px; text-align: center;">
+                <!-- Generated image will appear here -->
+            </div>
+            <div class="modal-actions">
+                <button class="btn-modal-cancel" onclick="closeImageModal()">Close</button>
+                <button class="btn-modal-save" id="downloadBtn">💾 Save Image</button>
+            </div>
+            <p style="font-size: 12px; color: grey; margin-top: 5px; text-align: center;">
+                * Mobile: Long press on the image to share or save.
+            </p>
+        </div>
+    </div>
+<!-- မှတ်တမ်းများ ပြသမည့် Modal Box -->
+<div id="historyModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content" style="width: 500px; max-width: 90%; max-height: 80vh; display: flex; flex-direction: column;">
+        
+        <!-- Modal ခေါင်းစဉ်ပိုင်း -->
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding-bottom: 10px; margin-bottom: 10px;">
+            <h3 style="margin: 0; color: #2c3e50;">
+                <i class="fas fa-history" style="color: #e67e22;"></i> မှတ်တမ်းများ
+            </h3>
+            <button onclick="document.getElementById('historyModal').style.display='none'" 
+                    style="background: none; border: none; font-size: 20px; cursor: pointer; color: #999;">
+                &times;
+            </button>
+        </div>
+
+        <!-- မှတ်တမ်းစာရင်းများ ပြသမည့်နေရာ (Scroll ပါမည်) -->
+        <div id="historyListContainer" style="flex: 1; overflow-y: auto; padding-right: 5px;">
+            <!-- JavaScript မှ ဒီနေရာတွင် မှတ်တမ်းများ လာထည့်ပါမည် -->
+        </div>
+
+        <!-- အောက်ခြေ ပိတ်မည့်ခလုတ် -->
+        <div style="border-top: 1px solid #eee; padding-top: 15px; margin-top: 10px; text-align: right;">
+            <button onclick="document.getElementById('historyModal').style.display='none'" 
+                    style="padding: 8px 20px; background: #95a5a6; color: white; border: none; border-radius: 4px; cursor: pointer;">
+                ပိတ်မည်
+            </button>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

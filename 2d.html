@@ -2307,8 +2307,10 @@ function copySplitOverLimitText() {
                             let expandedNums = [];
                             nums.forEach(n => { if (n.length >= 4 && n.length % 2 === 0) { for (let k = 0; k < n.length; k += 2) expandedNums.push(n.substring(k, k + 2)); } else { expandedNums.push(n); } });
                             
+                            let hasBadNum = false;
                             expandedNums.forEach(n => { 
-                                let fN = n.padStart(2, '0'); if (fN.length !== 2) return; 
+                                let fN = n.padStart(2, '0');
+                                if (fN.length !== 2) { hasBadNum = true; return; }
                                 let revN = fN[1] + fN[0];
                                 if (fN === revN) { 
                                     let finalAmt = (typeof settings !== 'undefined' && settings.doublePair) ? (sA + rA) : sA; 
@@ -2318,9 +2320,12 @@ function copySplitOverLimitText() {
                                     if (rA > 0) matches.push({ num: revN, amt: rA }); 
                                 } 
                             });
+                            if (hasBadNum) matches = [];
                         } else {
-                            let parts = trim.split(/\s+/).filter(x => /^\d+$/.test(x)); 
-                            if (parts.length > 1) { 
+                            let rawTokens = trim.split(/\s+/).filter(Boolean);
+                            let hasNonDigit = rawTokens.some(x => !/^\d+$/.test(x));
+                            let parts = rawTokens.filter(x => /^\d+$/.test(x)); 
+                            if (!hasNonDigit && parts.length > 1) { 
                                 let amt = parseInt(parts.pop()); 
                                 let tempNums = []; 
                                 parts.forEach(p => { 
@@ -2328,10 +2333,13 @@ function copySplitOverLimitText() {
                                         for(let k=0; k<p.length; k+=2) tempNums.push(p.substring(k, k+2)); 
                                     } else { tempNums.push(p); } 
                                 }); 
+                                let hasBadNum = false;
                                 tempNums.forEach(n => { 
                                     let fN = n.padStart(2, '0'); 
-                                    if (fN.length === 2) matches.push({ num: fN, amt: amt }); 
-                                }); 
+                                    if (fN.length === 2) matches.push({ num: fN, amt: amt });
+                                    else hasBadNum = true;
+                                });
+                                if (hasBadNum) matches = [];
                             }
                         }
                     }

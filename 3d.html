@@ -873,10 +873,13 @@ function getKhwayWithPairs3D(str) {
         if (!cl || cl.includes('---') || cl.toLowerCase().includes('total') || cl.includes('ဒိုင်ချုပ်')) continue;
 
         const itemsBeforeLine = currentBatch.items.length;
+        const failedSegsInLine = [];
 
         for (let seg of cl.replace(/\/\//g, ',').split(',')) {
             let s = seg.trim();
             if (!s) continue;
+            const itemsBeforeSeg = currentBatch.items.length;
+            const processOneSeg = () => {
             
             let exactMultiRMatch = s.match(/^((?:\d{3}[\s,]*)+)\s*(?:r|အာ|@|©|®)\s*(\d+)$/i);
             if (exactMultiRMatch) {
@@ -889,7 +892,7 @@ function getKhwayWithPairs3D(str) {
                         let perms = getPermutations(m);
                         perms.forEach(p => { if (p !== m) addD(p, rAmt); });
                     });
-                    continue;
+                    return;
                 }
             }
 
@@ -907,12 +910,12 @@ function getKhwayWithPairs3D(str) {
                             perms.forEach(p => { if (p !== m) addD(p, rAmt); });
                         }
                     });
-                    continue;
+                    return;
                 }
             }
 
             let dualSpacedMatch = s.match(/^([\d\s]+?)\s+(\d+)\s*(?:r|အာ|@|©|®)\s*(\d+)$/i);
-            if (dualSpacedMatch) {
+            if (dualSpacedMatch && dualSpacedMatch[1].trim().split(/\s+/).every(t => t.length % 3 === 0)) {
                 let prePart = dualSpacedMatch[1].replace(/\s+/g, '');
                 let daAmt = parseInt(dualSpacedMatch[2], 10);
                 let rAmt = parseInt(dualSpacedMatch[3], 10);
@@ -925,7 +928,7 @@ function getKhwayWithPairs3D(str) {
                             perms.forEach(p => { if (p !== m) addD(p, rAmt); });
                         }
                     });
-                    continue;
+                    return;
                 }
             }
 
@@ -943,7 +946,7 @@ function getKhwayWithPairs3D(str) {
                             perms.forEach(p => { if (p !== m) addD(p, rAmt); });
                         }
                     });
-                    continue;
+                    return;
                 }
             }
 
@@ -958,7 +961,7 @@ function getKhwayWithPairs3D(str) {
                         let perms = getPermutations(m);
                         perms.forEach(p => { if (p !== m) addD(p, rAmt); });
                     });
-                    continue;
+                    return;
                 }
             }
 
@@ -993,7 +996,7 @@ function getKhwayWithPairs3D(str) {
                             });
                         }
                     }
-                    continue;
+                    return;
                 }
             }
 
@@ -1004,7 +1007,7 @@ function getKhwayWithPairs3D(str) {
                 let nmsPart = prefPart.match(/\d{3}/g);
                 if (nmsPart && amtVal > 0) {
                     nmsPart.forEach(n => addD(n, amtVal));
-                    continue;
+                    return;
                 }
             }
 
@@ -1072,7 +1075,7 @@ function getKhwayWithPairs3D(str) {
                         }
                     }
                 }
-                continue;
+                return;
             }
 
             let dA = 0, rA = 0, pref = "";
@@ -1129,7 +1132,13 @@ function getKhwayWithPairs3D(str) {
                 else { pref = s; }
             }
             const finalAmount = dA || rA;
+            if (finalAmount <= 0) return;
             let cp = pref.replace(/[.\-,\s/huri]+/g, ' ').trim();
+            let cpTokens = cp ? cp.split(/\s+/) : [];
+            let hasInvalidToken = cpTokens.length === 0 || cpTokens.some(tok =>
+                !(/^\d{3}$/.test(tok) || /^(?:\d{2}\*|\d\*\d|\*\d{2})$/.test(tok) || (/^\d{6,}$/.test(tok) && tok.length % 3 === 0))
+            );
+            if (hasInvalidToken) return;
             let nms = cp.match(/\d{3}|\d{2}\*|\d\*\d|\*\d{2}/g);
 
             if (nms) {
@@ -1147,13 +1156,19 @@ function getKhwayWithPairs3D(str) {
                     }
                 });
             }
+            }; // end processOneSeg
+            processOneSeg();
+            if (currentBatch.items.length === itemsBeforeSeg) {
+                failedSegsInLine.push(s);
+            }
         }
-        if (currentBatch.items.length === itemsBeforeLine) {
-            failedLines.push(rawLine);
-            let reason = !/\d/.test(cl)
+        if (currentBatch.items.length === itemsBeforeLine || failedSegsInLine.length > 0) {
+            const badText = (currentBatch.items.length === itemsBeforeLine) ? rawLine.trim() : failedSegsInLine.join(', ');
+            failedLines.push(badText);
+            let reason = !/\d/.test(badText)
                 ? 'ဂဏန်းနှင့် ငွေပမာဏ မပါဝင်ပါ'
                 : '3D ဂဏန်း (၃ လုံး) သို့မဟုတ် ငွေပမာဏ ပုံစံမမှန်ပါ';
-            invalidReasons.push(`"${rawLine.trim()}" (${reason})`);
+            invalidReasons.push(`"${badText}" (${reason})`);
         }
     }
 

@@ -869,7 +869,7 @@ function getKhwayWithPairs3D(str) {
     for (let rawLine of processedVal.split(/\n+/)) {
         if (!rawLine.trim()) continue;
         let engLine = myanmarToEnglishNumbers(rawLine);
-        let cl = cleanInput(engLine).replace(/,/g, '').trim();
+        let cl = cleanInput(engLine).trim();
         if (!cl || cl.includes('---') || cl.toLowerCase().includes('total') || cl.includes('ဒိုင်ချုပ်')) continue;
 
         const itemsBeforeLine = currentBatch.items.length;
@@ -935,9 +935,11 @@ function getKhwayWithPairs3D(str) {
             let symbolDualRMatch = s.match(/^([\d\.\-\/\,\s]+?)\s*(?:r|အာ|@|©|®)\s*(\d+)\s+(\d+)$/i);
             if (symbolDualRMatch) {
                 let numStringPart = symbolDualRMatch[1];
+                let toks = numStringPart.replace(/[.\-,\s/]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+                if (!toks.length || toks.some(t => !(/^\d{3}$/.test(t) || (/^\d{6,}$/.test(t) && t.length % 3 === 0)))) return;
                 let daAmt = parseInt(symbolDualRMatch[2], 10);
                 let rAmt = parseInt(symbolDualRMatch[3], 10);
-                let allNums = numStringPart.match(/\d{3}/g);
+                let allNums = toks.flatMap(t => t.match(/\d{3}/g) || []);
                 if (allNums) {
                     allNums.forEach(m => {
                         if (daAmt > 0) addD(m, daAmt);
@@ -953,8 +955,10 @@ function getKhwayWithPairs3D(str) {
             let symbolSingleRMatch = s.match(/^([\d\.\-\/\,\s]+?)\s*(?:r|အာ|@|©|®)\s*(\d+)$/i);
             if (symbolSingleRMatch) {
                 let numStringPart = symbolSingleRMatch[1];
+                let toks = numStringPart.replace(/[.\-,\s/]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+                if (!toks.length || toks.some(t => !(/^\d{3}$/.test(t) || (/^\d{6,}$/.test(t) && t.length % 3 === 0)))) return;
                 let rAmt = parseInt(symbolSingleRMatch[2], 10);
-                let allNums = numStringPart.match(/\d{3}/g);
+                let allNums = toks.flatMap(t => t.match(/\d{3}/g) || []);
                 if (allNums && rAmt > 0) {
                     allNums.forEach(m => {
                         addD(m, rAmt);
@@ -987,6 +991,9 @@ function getKhwayWithPairs3D(str) {
                             combinations.forEach(n => addD(n, amtVal));
                         }
                     } else {
+                        let rawToks = customSpacedMatch[1].trim().split(/\s+/).filter(Boolean);
+                        let validToks = rawToks.length > 0 && rawToks.every(t => /^\d{3}$/.test(t) || (/^\d{6,}$/.test(t) && t.length % 3 === 0));
+                        if (!validToks) return;
                         let nms = prePart.match(/\d{3}/g);
                         if (nms) {
                             nms.forEach(m => {
@@ -1004,9 +1011,13 @@ function getKhwayWithPairs3D(str) {
             if (dotGroupMatch) {
                 let prefPart = dotGroupMatch[1];
                 let amtVal = parseInt(dotGroupMatch[2], 10);
-                let nmsPart = prefPart.match(/\d{3}/g);
-                if (nmsPart && amtVal > 0) {
-                    nmsPart.forEach(n => addD(n, amtVal));
+                let prefTokens = prefPart.replace(/[.\-,\s/]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+                let allValid3D = prefTokens.length > 0 && prefTokens.every(t => /^\d{3}$/.test(t) || (/^\d{6,}$/.test(t) && t.length % 3 === 0));
+                if (allValid3D && amtVal > 0) {
+                    prefTokens.forEach(t => {
+                        let parts3 = t.match(/\d{3}/g);
+                        if (parts3) parts3.forEach(n => addD(n, amtVal));
+                    });
                     return;
                 }
             }

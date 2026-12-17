@@ -32,20 +32,21 @@
             gap: 8px;
         }
 
-        /* Number Grid */
-        .number-grid { 
-    flex: 1.5; 
-    padding: 3px !important; 
-    overflow: hidden !important; 
-    display: grid; 
-    grid-template-columns: repeat(10, 1fr) !important; 
-    grid-template-rows: repeat(10, 1fr) !important; /* အတန်း ၁၀ လိုင်း အညီအမျှ အပြည့်ဆံ့စေရန် ဖိအားပေးခြင်း */
-    gap: 2px !important; 
-    background: white;
-    border-radius: 8px;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-    min-height: 0 !important; /* Flex container အတွင်း အကွက်များ ညှစ်ဝင်သွားစေရန် */
-}
+        /* Number Grid (Compact height so input stays visible) */
+        .number-grid {
+            flex: none !important;
+            height: 250px;
+            padding: 3px !important;
+            overflow-y: auto !important;
+            overflow-x: hidden !important;
+            display: grid;
+            grid-template-columns: repeat(10, 1fr) !important;
+            grid-template-rows: repeat(10, minmax(22px, 1fr)) !important;
+            gap: 2px !important;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
 
         /* Header Buttons */
         .left-header { 
@@ -102,30 +103,31 @@
         }
         .grid-tab-btn.active { background: #3498db; color: white; }
         
-        .num-box { 
-    border: 1px solid #ddd; 
-    border-radius: 3px; 
-    padding: 0px !important; /* အကွက်ရဲ့ အပေါ်/အောက် အထူအပါးကို လုံးဝ ပပျောက်စေပြီး အကျဉ်းဆုံးဖြစ်စေရန် */
-    text-align: center; 
-    background: #f8f9fa; 
-    cursor: pointer; 
-    position: relative; 
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    height: 100% !important; 
-}
+        .num-box {
+            border: 1px solid #ddd;
+            border-radius: 3px;
+            padding: 1px 0 !important;
+            text-align: center;
+            background: #f8f9fa;
+            cursor: pointer;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 0;
+            overflow: hidden;
+        }
         .num-box:hover { background: #e9ecef; }
         .num-box.has-data { background-color: #d4edda; border-color: #28a745; }
         .num-box.winning { background-color: #f1c40f !important; border-color: #f39c12 !important; box-shadow: 0 0 8px #f1c40f; z-index: 5; }
         .num-box.twat-highlight { background-color: #ffbe76 !important; border-color: #f0932b !important; color: #000 !important; box-shadow: 0 0 5px #ffbe76; }
         .num-box.custom-limit-style { border: 2px dashed #e67e22 !important; }
-        .num-val { display: block; font-weight: bold; font-size: 13px; color: #333; line-height: 1.3;}
-        .amt-val { display: block; color: #27ae60; font-size: 12px; font-weight: bold; line-height: 1.3; }
+        .num-val { display: block; font-weight: bold; font-size: 10px; color: #333; line-height: 1.1; }
+        .amt-val { display: block; color: #27ae60; font-size: 9px; font-weight: bold; line-height: 1.1; }
 
         /* Status Bar */
-        .status-area { background: white; padding: 12px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .status-area { background: white; padding: 8px 10px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); flex-shrink: 0; }
         .status-bar { display: flex; gap: 8px; }
         .status-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
         .status-col label { font-size: 12px; font-weight: bold; color: #7f8c8d; margin-bottom: 3px; white-space: nowrap; }
@@ -145,7 +147,7 @@
         .settings-icon:hover { transform: rotate(45deg); }
 
         .bottom-section { flex: 1; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
-        .history-section { flex: 1; display: flex; flex-direction: column; background: white; border: 1px solid #ccc; border-radius: 8px; min-height: 120px; overflow: hidden; }
+        .history-section { flex: 1; display: flex; flex-direction: column; background: white; border: 1px solid #ccc; border-radius: 8px; min-height: 90px; max-height: 180px; overflow: hidden; }
         .history-header { display: flex; justify-content: space-between; align-items: center; background: #FEE685; padding: 8px 12px; font-size: 14px; font-weight: bold; }
         .history-list { flex: 1; overflow-y: auto; padding: 5px; }
         .history-item { border-bottom: 1px solid #f1f1f1; padding: 8px 10px; cursor: pointer; font-size: 13px; white-space: pre-wrap; line-height: 1.4; transition: 0.2s; }
@@ -811,397 +813,270 @@ function getKhwayWithPairs3D(str) {
     chars.forEach(c => results.push(c + c + c));
     return results;
 }
-    async function processInput() {
-    const activeU = [...customers, { name: TOTAL_CUSTOMER_NAME }][activeCustomerIndex];
-    if (activeU.name === TOTAL_CUSTOMER_NAME) return alert("Total View တွင် စာရိုက်၍မရပါ။");
-
-    const input = document.getElementById('mainInput');
-    let val = input.value.trim();
-    if (!val) return;
-
-    const customerName = activeU.name;
-    if (!allLedgerData[customerName]) allLedgerData[customerName] = {};
-    if (!allHistoryBatches[customerName]) allHistoryBatches[customerName] = {};
-
-    // 🛑 ရိုက်ထည့်လိုက်သော စာသားအမိန့် (Input Text) တစ်ခုလုံး ယခင်က ထည့်သွင်းထားပြီးသား ဟုတ်မဟုတ် စစ်ဆေးခြင်း
-    let isDuplicateBatch = false;
-    const existingBatches = allHistoryBatches[customerName] || {};
-    for (const bId in existingBatches) {
-        if (existingBatches[bId].inputText.trim().toLowerCase() === val.toLowerCase()) {
-            isDuplicateBatch = true;
-            break;
-        }
+    function normalize3DText(raw) {
+        const myMap = { '၀':'0','၁':'1','၂':'2','၃':'3','၄':'4','၅':'5','၆':'6','၇':'7','၈':'8','၉':'9' };
+        let s = String(raw || '').replace(/[၀-၉]/g, ch => myMap[ch] || ch);
+        // Auto-clean common separators between entries: .., --, __, //, =, ၊, ။, zero-width chars
+        s = s.replace(/[\u200B-\u200D\uFEFF]/g, '');
+        s = s.replace(/\/\/+/g, ',');
+        s = s.replace(/[၊။]+/g, ',');
+        s = s.replace(/\.{2,}|-{2,}|—+|–+|_+|~+/g, ' ');
+        s = s.replace(/[.=+:/\\|]+/g, ' ');
+        s = s.replace(/\s+/g, ' ').trim();
+        return s;
     }
 
-    if (isDuplicateBatch) {
-        let userAccepted = await showCustomConfirm("စာရင်းထပ်နေပါသည်", `ဤစာရင်းအမိန့် (${val}) ကို ယခင်က ထည့်သွင်းပြီးသား ဖြစ်ပါသည်။ ထပ်မံထည့်သွင်းမည်မှာ သေချာပါသလား?`);
-        if (!userAccepted) return; // Cancel နှိပ်လျှင် မထည့်တော့ပါ
-    }
-
-    let processedVal = shortcuts[val.toLowerCase()] || val;
-    const currentBatch = { id: Date.now(), inputText: val, items: [] };
-
-    const addD = (n, a) => {
-        let strN = String(n);
-        if (strN.length < 3 && !strN.includes('*') && !strN.includes('_')) {
-            strN = strN.padStart(3, '0');
-        }
-
-        if (!allLedgerData[customerName][strN]) allLedgerData[customerName][strN] = 0;
-        allLedgerData[customerName][strN] += a;
-        currentBatch.items.push({ num: strN, amt: a });
-    };
-
-    const myanmarToEnglishNumbers = (text) => {
-        const myanmarNumbers = ['၀', '၁', '၂', '၃', '၄', '၅', '၆', '၇', '၈', '၉'];
-        const englishNumbers = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-        let result = text;
-        for (let i = 0; i < myanmarNumbers.length; i++) {
-            let regex = new RegExp(myanmarNumbers[i], 'g');
-            result = result.replace(regex, englishNumbers[i]);
-        }
-        return result;
-    };
-
-    const failedLines = [];
-    const invalidReasons = [];
-
-    for (let rawLine of processedVal.split(/\n+/)) {
-        if (!rawLine.trim()) continue;
-        let engLine = myanmarToEnglishNumbers(rawLine);
-        let cl = cleanInput(engLine).trim();
-        if (!cl || cl.includes('---') || cl.toLowerCase().includes('total') || cl.includes('ဒိုင်ချုပ်')) continue;
-
-        const itemsBeforeLine = currentBatch.items.length;
-        const failedSegsInLine = [];
-
-        for (let seg of cl.replace(/\/\//g, ',').split(',')) {
-            let s = seg.trim();
-            if (!s) continue;
-            const itemsBeforeSeg = currentBatch.items.length;
-            const processOneSeg = () => {
-            
-            let exactMultiRMatch = s.match(/^((?:\d{3}[\s,]*)+)\s*(?:r|အာ|@|©|®)\s*(\d+)$/i);
-            if (exactMultiRMatch) {
-                let numStringPart = exactMultiRMatch[1];
-                let rAmt = parseInt(exactMultiRMatch[2], 10);
-                let allNums = numStringPart.match(/\d{3}/g);
-                if (allNums && rAmt > 0) {
-                    allNums.forEach(m => {
-                        addD(m, rAmt);
-                        let perms = getPermutations(m);
-                        perms.forEach(p => { if (p !== m) addD(p, rAmt); });
-                    });
-                    return;
-                }
-            }
-
-            let symbolJoinedDualMatch = s.match(/^([\d\.\-\/\,\s]+?)\s+(\d+)\s*(?:r|အာ|@|©|®)\s*(\d+)$/i);
-            if (symbolJoinedDualMatch) {
-                let numStringPart = symbolJoinedDualMatch[1];
-                let daAmt = parseInt(symbolJoinedDualMatch[2], 10);
-                let rAmt = parseInt(symbolJoinedDualMatch[3], 10);
-                let allNums = numStringPart.match(/\b\d{3}\b/g);
-                if (allNums) {
-                    allNums.forEach(m => {
-                        if (daAmt > 0) addD(m, daAmt);
-                        if (rAmt > 0) {
-                            let perms = getPermutations(m);
-                            perms.forEach(p => { if (p !== m) addD(p, rAmt); });
-                        }
-                    });
-                    return;
-                }
-            }
-
-            let dualSpacedMatch = s.match(/^([\d\s]+?)\s+(\d+)\s*(?:r|အာ|@|©|®)\s*(\d+)$/i);
-            if (dualSpacedMatch && dualSpacedMatch[1].trim().split(/\s+/).every(t => t.length % 3 === 0)) {
-                let prePart = dualSpacedMatch[1].replace(/\s+/g, '');
-                let daAmt = parseInt(dualSpacedMatch[2], 10);
-                let rAmt = parseInt(dualSpacedMatch[3], 10);
-                let nms = prePart.match(/\d{3}/g);
-                if (nms) {
-                    nms.forEach(m => {
-                        if (daAmt > 0) addD(m, daAmt);
-                        if (rAmt > 0) {
-                            let perms = getPermutations(m);
-                            perms.forEach(p => { if (p !== m) addD(p, rAmt); });
-                        }
-                    });
-                    return;
-                }
-            }
-
-            let symbolDualRMatch = s.match(/^([\d\.\-\/\,\s]+?)\s*(?:r|အာ|@|©|®)\s*(\d+)\s+(\d+)$/i);
-            if (symbolDualRMatch) {
-                let numStringPart = symbolDualRMatch[1];
-                let toks = numStringPart.replace(/[.\-,\s/]+/g, ' ').trim().split(/\s+/).filter(Boolean);
-                if (!toks.length || toks.some(t => !(/^\d{3}$/.test(t) || (/^\d{6,}$/.test(t) && t.length % 3 === 0)))) return;
-                let daAmt = parseInt(symbolDualRMatch[2], 10);
-                let rAmt = parseInt(symbolDualRMatch[3], 10);
-                let allNums = toks.flatMap(t => t.match(/\d{3}/g) || []);
-                if (allNums) {
-                    allNums.forEach(m => {
-                        if (daAmt > 0) addD(m, daAmt);
-                        if (rAmt > 0) {
-                            let perms = getPermutations(m);
-                            perms.forEach(p => { if (p !== m) addD(p, rAmt); });
-                        }
-                    });
-                    return;
-                }
-            }
-
-            let symbolSingleRMatch = s.match(/^([\d\.\-\/\,\s]+?)\s*(?:r|အာ|@|©|®)\s*(\d+)$/i);
-            if (symbolSingleRMatch) {
-                let numStringPart = symbolSingleRMatch[1];
-                let toks = numStringPart.replace(/[.\-,\s/]+/g, ' ').trim().split(/\s+/).filter(Boolean);
-                if (!toks.length || toks.some(t => !(/^\d{3}$/.test(t) || (/^\d{6,}$/.test(t) && t.length % 3 === 0)))) return;
-                let rAmt = parseInt(symbolSingleRMatch[2], 10);
-                let allNums = toks.flatMap(t => t.match(/\d{3}/g) || []);
-                if (allNums && rAmt > 0) {
-                    allNums.forEach(m => {
-                        addD(m, rAmt);
-                        let perms = getPermutations(m);
-                        perms.forEach(p => { if (p !== m) addD(p, rAmt); });
-                    });
-                    return;
-                }
-            }
-
-            let customSpacedMatch = s.match(/^([\d\s]+?)\s*(kpt|kp|k|ခွေ|အာ|r)\s*(\d+)$/i);
-            if (customSpacedMatch) {
-                let prePart = customSpacedMatch[1].replace(/\s+/g, '');
-                let cmdType = customSpacedMatch[2].toLowerCase();
-                let amtVal = parseInt(customSpacedMatch[3], 10);
-                if (amtVal > 0) {
-                    if (cmdType === 'kpt') {
-                        if (prePart.length >= 3) {
-                            let combinations = [...new Set([...getKhway3D(prePart), ...getKhwayWithPairs3D(prePart), ...getTriples3D(prePart)])];
-                            combinations.forEach(n => addD(n, amtVal));
-                        }
-                    } else if (cmdType === 'kp') {
-                        if (prePart.length >= 3) {
-                            let combinations = [...new Set([...getKhway3D(prePart), ...getKhwayWithPairs3D(prePart)])];
-                            combinations.forEach(n => addD(n, amtVal));
-                        }
-                    } else if (cmdType === 'k' || cmdType === 'ခွေ') {
-                        if (prePart.length >= 3) {
-                            let combinations = getKhway3D(prePart);
-                            combinations.forEach(n => addD(n, amtVal));
-                        }
-                    } else {
-                        let rawToks = customSpacedMatch[1].trim().split(/\s+/).filter(Boolean);
-                        let validToks = rawToks.length > 0 && rawToks.every(t => /^\d{3}$/.test(t) || (/^\d{6,}$/.test(t) && t.length % 3 === 0));
-                        if (!validToks) return;
-                        let nms = prePart.match(/\d{3}/g);
-                        if (nms) {
-                            nms.forEach(m => {
-                                addD(m, amtVal);
-                                let perms = getPermutations(m);
-                                perms.forEach(p => { if (p !== m) addD(p, amtVal); });
-                            });
-                        }
-                    }
-                    return;
-                }
-            }
-
-            let dotGroupMatch = s.match(/^(.*?)[\s=]+(\d+)$/);
-            if (dotGroupMatch) {
-                let prefPart = dotGroupMatch[1];
-                let amtVal = parseInt(dotGroupMatch[2], 10);
-                let prefTokens = prefPart.replace(/[.\-,\s/]+/g, ' ').trim().split(/\s+/).filter(Boolean);
-                let allValid3D = prefTokens.length > 0 && prefTokens.every(t => /^\d{3}$/.test(t) || (/^\d{6,}$/.test(t) && t.length % 3 === 0));
-                if (allValid3D && amtVal > 0) {
-                    prefTokens.forEach(t => {
-                        let parts3 = t.match(/\d{3}/g);
-                        if (parts3) parts3.forEach(n => addD(n, amtVal));
-                    });
-                    return;
-                }
-            }
-
-            let kpt_m = s.match(/^(\d{4,})\s*(kpt)\b\s*(\d+)$/i);
-            let kp_m = s.match(/^(\d{4,})\s*(kp)\b\s*(\d+)$/i);
-            let km = s.match(/^(\d{4,})\s*(k|ခွေ)\s*(\d+)$/i);
-            let tm_dynamic = s.match(/^(\d{2,})\s*(try|tr|t|ထွိုင်|ထိုင်)\s*(\d+)$/i);
-            let tm_standalone = s.match(/^(try|ထွိုင်|ထိုင်)\s*(\d+)$/i);
-            let pos_m = s.match(/^(\d)\s*(နေရာ|ထိုင်|pos|position)[_\s]*(ထိပ်|ထ|h|ht|အလယ်|လ|m|l|နောက်|န|n)\s*(\d+)/i);
-            let sm = s.match(/^(\d)\s*(ထိပ်|ထ|h|ht|အလယ်|လ|m|l|နောက်|န|n|အပါ|ပါ|p)\s*(\d+)/i);
-            let wm = s.match(/^(\d{2})\s*(w|တွဲ)\s*(\d+)$/i);
-            let bm = s.match(/^(\d{1,2})\s*(break|b|ဘရိတ်|ဘရ)\s*(\d+)$/i);
-
-            if (km || kp_m || kpt_m || tm_dynamic || tm_standalone || pos_m || sm || wm || bm) {
-                let amt = 0;
-                let amtMatch = s.match(/(\d+)$/);
-                if (amtMatch) amt = parseInt(amtMatch[1], 10);
-                
-                if (amt > 0) {
-                    if (kpt_m) {
-                        let baseStr = kpt_m[1];
-                        let combinations = [...new Set([...getKhway3D(baseStr), ...getKhwayWithPairs3D(baseStr), ...getTriples3D(baseStr)])];
-                        combinations.forEach(n => addD(n, amt));
-                    } else if (kp_m) {
-                        let baseStr = kp_m[1];
-                        let combinations = [...new Set([...getKhway3D(baseStr), ...getKhwayWithPairs3D(baseStr)])];
-                        combinations.forEach(n => addD(n, amt));
-                    } else if (km) {
-                        let combinations = getKhway3D(km[1]); 
-                        combinations.forEach(n => addD(n, amt));
-                    } else if (tm_dynamic) {
-                        let chars = tm_dynamic[1].split(''); 
-                        chars.forEach(numChar => { addD(numChar + numChar + numChar, amt); });
-                    } else if (tm_standalone) {
-                        TRIPLE_NUMBERS.forEach(n => addD(n, amt));
-                    } else if (wm) {
-                        let pairNum = wm[1];
-                        addD(pairNum + "_W", amt); 
-                    } else if (pos_m) {
-                        let d = pos_m[1];
-                        let a = pos_m[3].toLowerCase();
-                        let positionTag = '';
-                        if (['ထိပ်', 'ထ', 'h' ,'ht'].includes(a)) positionTag = '_H';
-                        else if (['အလယ်', 'လ', 'L','m'].includes(a)) positionTag = '_M';
-                        else if (['နောက်', 'န', 'n'].includes(a)) positionTag = '_T';
-                        if(positionTag) addD(d + positionTag, amt);
-                    } else if (sm) {
-                        let d = sm[1];
-                        let a = sm[2].toLowerCase();
-                        let c = '';
-                        if (['ထိပ်', 'ထ', 'h' ,'ht'].includes(a)) c = 'f';
-                        else if (['အလယ်', 'လ', 'L','m'].includes(a)) c = 'm';
-                        else if (['နောက်', 'န', 'n'].includes(a)) c = 'b';
-                        else if (['အပါ', 'ပါ', 'p'].includes(a)) c = 'i';
-                        
-                        if (c === 'f') for (let i = 0; i < 100; i++) addD(d + i.toString().padStart(2, '0'), amt);
-                        else if (c === 'm') for (let x = 0; x < 10; x++) for (let y = 0; y < 10; y++) addD(`${x}${d}${y}`, amt);
-                        else if (c === 'b') for (let i = 0; i < 100; i++) addD(i.toString().padStart(2, '0') + d, amt);
-                        else if (c === 'i') for (let i = 0; i < 1000; i++) { let n = i.toString().padStart(3, '0'); if (n.includes(d)) addD(n, amt); }
-                    } else if (bm) {
-                        let bv = parseInt(bm[1], 10);
-                        for (let i = 0; i < 1000; i++) {
-                            let n = i.toString().padStart(3, '0');
-                            if (n.split('').reduce((a, b) => a + parseInt(b, 10), 0) === bv) addD(n, amt);
-                        }
-                    }
-                }
-                return;
-            }
-
-            let dA = 0, rA = 0, pref = "";
-            const reverseSymbols = '(?:r|အာ|@|©|®)';
-            
-            const m_r_only_spaced = s.match(new RegExp(`^([\\d,\\s]+?)\\s*${reverseSymbols}\\s*(\\d+)$`, 'i'));
-            const m_da_ra_combined = s.match(new RegExp(`^(.*?)\\s+(\\d+)\\s*${reverseSymbols}\\s*(\\d+)$`, 'i'));
-            
-            let isActuallyDual = false;
-            if (m_da_ra_combined) {
-                let potentialDa = m_da_ra_combined[2];
-                if (/^\d{3}$/.test(potentialDa)) isActuallyDual = true;
-            }
-            
-            const m_r_da_ra = s.match(new RegExp(`^(.*?)\\s+(?:${reverseSymbols}\\s+(\\d+)\\s+(\\d+)|(\\d+)\\s*${reverseSymbols}\\s+(\\d+))$`, 'i'));
-            const m_ra_only = s.match(new RegExp(`^(.*?)\\s+(\\d+)\\s*${reverseSymbols}\\s*$`, 'i'));
-            const multiRMatch = s.match(new RegExp(`^(.*?)\\s*${reverseSymbols}\\s*(\\d+)$`, 'i'));
-            
-            if (m_r_only_spaced && !/\d{3}\s+\d{3}/.test(m_r_only_spaced[1])) {
-                pref = m_r_only_spaced[1];
-                rA = parseInt(m_r_only_spaced[2], 10);
-            } else if (m_da_ra_combined && !isActuallyDual) {
-                pref = m_da_ra_combined[1];
-                dA = parseInt(m_da_ra_combined[2], 10);
-                rA = parseInt(m_da_ra_combined[3], 10);
-            } else if (m_r_da_ra) {
-                pref = m_r_da_ra[1];
-                dA = parseInt(m_r_da_ra[2] || m_r_da_ra[4], 10);
-                rA = parseInt(m_r_da_ra[3] || m_r_da_ra[5], 10);
-            } else if (m_ra_only) {
-                pref = m_ra_only[1];
-                rA = parseInt(m_ra_only[2], 10);
-            } else if (multiRMatch) {
-                pref = multiRMatch[1];
-                rA = parseInt(multiRMatch[2], 10);
-            } else if (isActuallyDuplicateInput = isActuallyDual) {
-                pref = m_da_ra_combined[1] + " " + m_da_ra_combined[2];
-                rA = parseInt(m_da_ra_combined[3], 10);
+    function expand3DTokens(tokens) {
+        const out = [];
+        for (const t of tokens) {
+            if (/^\d{3}$/.test(t) || /^(?:\d{2}\*|\d\*\d|\*\d{2})$/.test(t)) {
+                out.push(t);
+            } else if (/^\d{6,}$/.test(t) && t.length % 3 === 0) {
+                const chunks = t.match(/\d{3}/g);
+                if (chunks) out.push(...chunks);
             } else {
-                const m_dae_r = s.match(new RegExp(`^(.*?)\\s*ဒဲ့\\s*(\\d+)\\s*[\\/\\-]?\\s*${reverseSymbols}\\s*(\\d+)\\s*$`, 'i'));
-                const m1 = s.match(new RegExp(`^(.*?)\\s+(\\d+)\\s*${reverseSymbols}\\s*(\\d+)$`, 'i'));
-                const m2 = s.match(new RegExp(`^(.*?)\\s*${reverseSymbols}\\s*(\\d+)\\s+(\\d+)$`, 'i'));
-                const m3 = s.match(new RegExp(`^(.*?)\\s*${reverseSymbols}\\s*(\\d+)\\s*$`, 'i'));
-                
-                const m5_spaced = s.match(/^((?:\d{3}|\d{2}\*|\d\*\d|\*\d{2}|[\s\-\/]+)+)\s+(?:ဒဲ့|-|=)?\s*(\d+)$/i);
-                const m5_dae = s.match(/^(.*?)\s*ဒဲ့\s*(\d+)$/i);
-
-                if (m_dae_r) { pref = m_dae_r[1]; dA = parseInt(m_dae_r[2], 10); rA = parseInt(m_dae_r[3], 10); }
-                else if (m1) { pref = m1[1]; dA = parseInt(m1[2], 10); rA = parseInt(m1[3], 10); }
-                else if (m2) { pref = m2[1]; dA = parseInt(m2[2], 10); rA = parseInt(m2[3], 10); }
-                else if (m3) { pref = m3[1]; rA = parseInt(m3[2], 10); }
-                else if (m5_spaced) { pref = m5_spaced[1]; dA = parseInt(m5_spaced[2], 10); }
-                else if (m5_dae) { pref = m5_dae[1]; dA = parseInt(m5_dae[2], 10); }
-                else { pref = s; }
+                return null; // Invalid token (e.g. 1234, 12, abc)
             }
-            const finalAmount = dA || rA;
-            if (finalAmount <= 0) return;
-            let cp = pref.replace(/[.\-,\s/huri]+/g, ' ').trim();
-            let cpTokens = cp ? cp.split(/\s+/) : [];
-            let hasInvalidToken = cpTokens.length === 0 || cpTokens.some(tok =>
-                !(/^\d{3}$/.test(tok) || /^(?:\d{2}\*|\d\*\d|\*\d{2})$/.test(tok) || (/^\d{6,}$/.test(tok) && tok.length % 3 === 0))
+        }
+        return out.length ? out : null;
+    }
+
+    async function processInput() {
+        const activeU = [...customers, { name: TOTAL_CUSTOMER_NAME }][activeCustomerIndex];
+        if (activeU.name === TOTAL_CUSTOMER_NAME) {
+            await showCustomAlert("သတိပေးချက်", "Total View တွင် စာရိုက်၍မရပါ။");
+            return;
+        }
+
+        const input = document.getElementById('mainInput');
+        const val = input.value.trim();
+        if (!val) return;
+
+        const customerName = activeU.name;
+        if (!allLedgerData[customerName]) allLedgerData[customerName] = {};
+        if (!allHistoryBatches[customerName]) allHistoryBatches[customerName] = {};
+
+        // Check duplicate batch
+        const existingBatches = allHistoryBatches[customerName] || {};
+        const isDuplicateBatch = Object.values(existingBatches).some(
+            b => b && b.inputText && b.inputText.trim().toLowerCase() === val.toLowerCase()
+        );
+        if (isDuplicateBatch) {
+            const userAccepted = await showCustomConfirm(
+                "စာရင်းထပ်နေပါသည်",
+                `ဤစာရင်းအမိန့် (${val}) ကို ယခင်က ထည့်သွင်းပြီးသား ဖြစ်ပါသည်။ ထပ်မံထည့်သွင်းမည်မှာ သေချာပါသလား?`
             );
-            if (hasInvalidToken) return;
-            let nms = cp.match(/\d{3}|\d{2}\*|\d\*\d|\*\d{2}/g);
+            if (!userAccepted) return;
+        }
 
-            if (nms) {
-                nms.forEach(m => {
-                    if (m.includes('*')) {
-                        for (let i = 0; i < 10; i++) addD(m.replace('*', i.toString()), finalAmount);
-                    } else if (/^\d{3}$/.test(m)) {
-                        if (dA > 0) addD(m, dA);
-                        else if (rA > 0) addD(m, rA);
+        const processedVal = shortcuts[val.toLowerCase()] || val;
+        const currentBatch = { id: Date.now(), inputText: val, items: [] };
 
-                        if (rA > 0) {
-                            let perms = getPermutations(m);
-                            perms.forEach(p => { if (p !== m) addD(p, rA); });
-                        }
+        const addD = (n, a) => {
+            if (!a || a <= 0) return;
+            let strN = String(n);
+            if (strN.length < 3 && !strN.includes('*') && !strN.includes('_')) {
+                strN = strN.padStart(3, '0');
+            }
+            if (!allLedgerData[customerName][strN]) allLedgerData[customerName][strN] = 0;
+            allLedgerData[customerName][strN] += a;
+            currentBatch.items.push({ num: strN, amt: a });
+        };
+
+        const addSingleWithR = (nums, dAmt, rAmt) => {
+            nums.forEach(m => {
+                if (m.includes('*')) {
+                    const amt = dAmt || rAmt;
+                    for (let i = 0; i < 10; i++) addD(m.replace('*', String(i)), amt);
+                } else {
+                    if (dAmt > 0) addD(m, dAmt);
+                    else if (rAmt > 0) addD(m, rAmt);
+                    if (rAmt > 0) {
+                        getPermutations(m).forEach(p => { if (p !== m) addD(p, rAmt); });
                     }
-                });
+                }
+            });
+        };
+
+        const parseSegment = (rawSeg) => {
+            // Normalize segment: auto-clean .., --, /, -, etc.
+            let s = normalize3DText(rawSeg);
+            if (!s) return true; // empty separator segment
+
+            // Replace reverse symbols with ' r ' and 'ဒဲ့' with ' d '
+            s = s.replace(/(?:အာ|@|©|®)/g, ' r ');
+            s = s.replace(/ဒဲ့/g, ' d ');
+            // Separate attached letters/numbers cleanly (except *)
+            s = s.replace(/(\d)(kpt|kp|k|ခွေ|r|d)/gi, '$1 $2');
+            s = s.replace(/(kpt|kp|k|ခွေ|r|d)(\d)/gi, '$1 $2');
+            s = s.replace(/\s+/g, ' ').trim();
+
+            // 1. Special commands: kpt, kp, k/ခွေ, try/ထွိုင်, pos, h/m/n/p, w/တွဲ, b/ဘရိတ်
+            let m;
+            if ((m = s.match(/^(\d{3,})\s*(kpt|kp|k|ခွေ)\s*(\d+)$/i))) {
+                const base = m[1], cmd = m[2].toLowerCase(), amt = parseInt(m[3], 10);
+                if (amt <= 0) return false;
+                let combos = [];
+                if (cmd === 'kpt') combos = [...new Set([...getKhway3D(base), ...getKhwayWithPairs3D(base), ...getTriples3D(base)])];
+                else if (cmd === 'kp') combos = [...new Set([...getKhway3D(base), ...getKhwayWithPairs3D(base)])];
+                else combos = getKhway3D(base);
+                combos.forEach(n => addD(n, amt));
+                return combos.length > 0;
             }
-            }; // end processOneSeg
-            processOneSeg();
-            if (currentBatch.items.length === itemsBeforeSeg) {
-                failedSegsInLine.push(s);
+            if ((m = s.match(/^(\d{2,})\s*(?:try|tr|t|ထွိုင်|ထိုင်)\s*(\d+)$/i))) {
+                const amt = parseInt(m[2], 10);
+                if (amt <= 0) return false;
+                m[1].split('').forEach(c => addD(c + c + c, amt));
+                return true;
+            }
+            if ((m = s.match(/^(?:try|ထွိုင်|ထိုင်)\s*(\d+)$/i))) {
+                const amt = parseInt(m[1], 10);
+                if (amt <= 0) return false;
+                TRIPLE_NUMBERS.forEach(n => addD(n, amt));
+                return true;
+            }
+            if ((m = s.match(/^(\d)\s*(?:နေရာ|ထိုင်|pos|position)[_\s]*(ထိပ်|ထ|h|ht|အလယ်|လ|m|l|နောက်|န|n)\s*(\d+)$/i))) {
+                const d = m[1], a = m[2].toLowerCase(), amt = parseInt(m[3], 10);
+                if (amt <= 0) return false;
+                let tag = '';
+                if (['ထိပ်','ထ','h','ht'].includes(a)) tag = '_H';
+                else if (['အလယ်','လ','l','m'].includes(a)) tag = '_M';
+                else if (['နောက်','န','n'].includes(a)) tag = '_T';
+                if (!tag) return false;
+                addD(d + tag, amt);
+                return true;
+            }
+            if ((m = s.match(/^(\d)\s*(ထိပ်|ထ|h|ht|အလယ်|လ|m|l|နောက်|န|n|အပါ|ပါ|p)\s*(\d+)$/i))) {
+                const d = m[1], a = m[2].toLowerCase(), amt = parseInt(m[3], 10);
+                if (amt <= 0) return false;
+                if (['ထိပ်','ထ','h','ht'].includes(a)) {
+                    for (let i = 0; i < 100; i++) addD(d + String(i).padStart(2, '0'), amt);
+                } else if (['အလယ်','လ','l','m'].includes(a)) {
+                    for (let x = 0; x < 10; x++) for (let y = 0; y < 10; y++) addD(`${x}${d}${y}`, amt);
+                } else if (['နောက်','န','n'].includes(a)) {
+                    for (let i = 0; i < 100; i++) addD(String(i).padStart(2, '0') + d, amt);
+                } else {
+                    for (let i = 0; i < 1000; i++) {
+                        const n = String(i).padStart(3, '0');
+                        if (n.includes(d)) addD(n, amt);
+                    }
+                }
+                return true;
+            }
+            if ((m = s.match(/^(\d{2})\s*(?:w|တွဲ)\s*(\d+)$/i))) {
+                const amt = parseInt(m[2], 10);
+                if (amt <= 0) return false;
+                addD(m[1] + '_W', amt);
+                return true;
+            }
+            if ((m = s.match(/^(\d{1,2})\s*(?:break|b|ဘရိတ်|ဘရ)\s*(\d+)$/i))) {
+                const bv = parseInt(m[1], 10), amt = parseInt(m[2], 10);
+                if (amt <= 0) return false;
+                for (let i = 0; i < 1000; i++) {
+                    const n = String(i).padStart(3, '0');
+                    if (n.split('').reduce((a, b) => a + parseInt(b, 10), 0) === bv) addD(n, amt);
+                }
+                return true;
+            }
+
+            // 2. Dual with explicit 'd': "<nums> d <daAmt> r <rAmt>"
+            if ((m = s.match(/^(.+?)\s+d\s+(\d+)\s+r\s+(\d+)$/i))) {
+                const nums = expand3DTokens(m[1].trim().split(/\s+/));
+                const dAmt = parseInt(m[2], 10), rAmt = parseInt(m[3], 10);
+                if (nums && (dAmt > 0 || rAmt > 0)) {
+                    addSingleWithR(nums, dAmt, rAmt);
+                    return true;
+                }
+            }
+            // 2b. Dual without 'd': "<nums> <daAmt> r <rAmt>" (only if daAmt is a round amount like 100/200/500/1000/50, not a 3D number like 456)
+            if ((m = s.match(/^(.+?)\s+(\d+)\s+r\s+(\d+)$/i))) {
+                const daStr = m[2];
+                const isLikelyAmt = (daStr.length !== 3) || /(?:00|50)$/.test(daStr);
+                if (isLikelyAmt) {
+                    const nums = expand3DTokens(m[1].trim().split(/\s+/));
+                    const dAmt = parseInt(daStr, 10), rAmt = parseInt(m[3], 10);
+                    if (nums && (dAmt > 0 || rAmt > 0)) {
+                        addSingleWithR(nums, dAmt, rAmt);
+                        return true;
+                    }
+                }
+            }
+            // 3. Dual reversed order: "<nums> r <daAmt> <rAmt>"
+            if ((m = s.match(/^(.+?)\s+r\s+(\d+)\s+(\d+)$/i))) {
+                const nums = expand3DTokens(m[1].trim().split(/\s+/));
+                const dAmt = parseInt(m[2], 10), rAmt = parseInt(m[3], 10);
+                if (nums && (dAmt > 0 || rAmt > 0)) {
+                    addSingleWithR(nums, dAmt, rAmt);
+                    return true;
+                }
+            }
+            // 4. Reverse only: "<nums> r <rAmt>" or "<nums> <rAmt> r"
+            if ((m = s.match(/^(.+?)\s+r\s+(\d+)$/i)) || (m = s.match(/^(.+?)\s+(\d+)\s+r$/i))) {
+                const nums = expand3DTokens(m[1].trim().split(/\s+/));
+                const rAmt = parseInt(m[2], 10);
+                if (nums && rAmt > 0) {
+                    addSingleWithR(nums, 0, rAmt);
+                    return true;
+                }
+            }
+            // 5. Straight / ဒဲ့: "<nums> d <amt>" or "<nums> <amt> d" or "<nums> <amt>"
+            if ((m = s.match(/^(.+?)\s+d\s+(\d+)$/i)) || (m = s.match(/^(.+?)\s+(\d+)\s+d$/i)) || (m = s.match(/^(.+?)\s+(\d+)$/))) {
+                const nums = expand3DTokens(m[1].trim().split(/\s+/));
+                const amt = parseInt(m[2], 10);
+                if (nums && amt > 0) {
+                    addSingleWithR(nums, amt, 0);
+                    return true;
+                }
+            }
+
+            return false;
+        };
+
+        const failedLines = [];
+        const invalidReasons = [];
+
+        for (const rawLine of processedVal.split(/\r?\n+/)) {
+            if (!rawLine.trim()) continue;
+            const normLine = normalize3DText(rawLine);
+            if (!normLine || normLine.toLowerCase().includes('total') || normLine.includes('ဒိုင်ချုပ်')) continue;
+
+            const segs = normLine.split(',').map(x => x.trim()).filter(Boolean);
+            const badSegs = [];
+            for (const seg of segs) {
+                if (!parseSegment(seg)) {
+                    badSegs.push(seg);
+                }
+            }
+            if (badSegs.length > 0) {
+                failedLines.push(badSegs.join(', '));
+                for (const bs of badSegs) {
+                    const reason = !/\d/.test(bs)
+                        ? 'ဂဏန်းနှင့် ငွေပမာဏ မပါဝင်ပါ'
+                        : '3D ဂဏန်း (၃ လုံး) သို့မဟုတ် ငွေပမာဏ ပုံစံမမှန်ပါ';
+                    invalidReasons.push(`"${bs}" (${reason})`);
+                }
             }
         }
-        if (currentBatch.items.length === itemsBeforeLine || failedSegsInLine.length > 0) {
-            const badText = (currentBatch.items.length === itemsBeforeLine) ? rawLine.trim() : failedSegsInLine.join(', ');
-            failedLines.push(badText);
-            let reason = !/\d/.test(badText)
-                ? 'ဂဏန်းနှင့် ငွေပမာဏ မပါဝင်ပါ'
-                : '3D ဂဏန်း (၃ လုံး) သို့မဟုတ် ငွေပမာဏ ပုံစံမမှန်ပါ';
-            invalidReasons.push(`"${badText}" (${reason})`);
+
+        if (currentBatch.items.length > 0) {
+            allHistoryBatches[customerName][currentBatch.id] = currentBatch;
+            renderHistoryLog();
+            loadGrid(currentStartDigit);
+            saveData();
+        }
+
+        if (failedLines.length > 0) {
+            input.value = failedLines.join('\n');
+            const warnMsg =
+                `⚠️ မှားယွင်းနေသော စာရင်း (${invalidReasons.length}) ကြောင်း တွေ့ရှိပါသည်:\n\n` +
+                invalidReasons.map(r => `• ${r}`).join('\n') +
+                `\n\nမှားယွင်းသော စာရင်းကို မဖယ်ထုတ်ဘဲ ချန်ထားပေးပါသည်။ ပြင်ဆင်ပြီး ပြန်ထည့်ပါ။`;
+            showAiStatus3D(warnMsg, true);
+            await showCustomAlert("⚠️ မှားယွင်းနေသော စာရင်း", warnMsg);
+        } else {
+            input.value = '';
         }
     }
-
-    if (currentBatch.items.length > 0) {
-        allHistoryBatches[customerName][currentBatch.id] = currentBatch;
-        renderHistoryLog();
-        loadGrid(currentStartDigit);
-        saveData();
-    }
-
-    if (failedLines.length > 0) {
-        input.value = failedLines.join('\n');
-        const warnMsg =
-            `⚠️ မှားယွင်းနေသော စာရင်း (${invalidReasons.length}) ကြောင်း တွေ့ရှိပါသည်:\n\n` +
-            invalidReasons.map(r => `• ${r}`).join('\n') +
-            `\n\nမှားယွင်းသော စာရင်းကို မဖယ်ထုတ်ဘဲ ချန်ထားပေးပါသည်။ ပြင်ဆင်ပြီး ပြန်ထည့်ပါ။`;
-        showAiStatus3D(warnMsg, true);
-        await showCustomAlert("⚠️ မှားယွင်းနေသော စာရင်း", warnMsg);
-    } else {
-        input.value = '';
-    }
-}
 
     function cleanInput(str){ const m = {'၀':'0','၁':'1','၂':'2','၃':'3','၄':'4','၅':'5','၆':'6','၇':'7','၈':'8','၉':'9'}; return str.replace(/[၀-၉]/g, c => m[c]||c); }
     function checkWin(){ if(document.getElementById('winInput').value.trim().length%3===0) loadGrid(currentStartDigit); }

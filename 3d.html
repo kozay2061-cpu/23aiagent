@@ -1032,6 +1032,39 @@ function getKhwayWithPairs3D(str) {
             return false;
         };
 
+
+        // ===== စာရင်းစာရွက်ပုံစံ (List Format) =====
+        // ဥပမာ: "451 - 7,000" / "710, 802 - 3,600" / "266 R 3,250" / "227, 228 R 200"
+        // - ဂဏန်းများကို comma/space ဖြင့် ခြားနိုင်သည်၊ ငွေပမာဏတွင် 7,000 ကဲ့သို့ comma ပါနိုင်သည်
+        // - "-" = ဒဲ့ (ကိုယ်တိုင်သာ)၊ "R" = ရှေ့နောက်ပြောင်း (အကုန်လုံး) 
+        const parseListLine = (rawLine) => {
+            let t = cleanInput(String(rawLine || '')).replace(/[\u200B-\u200D\uFEFF]/g, '');
+            t = t.replace(/(?:အာ|@|©|®)/g, ' R ').replace(/[၊။]/g, ',');
+            const NUM = '(?:\\d{3}|\\d{2}\\*|\\d\\*\\d|\\*\\d{2})';
+            const re = new RegExp('((?:' + NUM + '[\\s,]*)+?)\\s*(-|–|—|[Rr])\\s*(\\d{1,3}(?:,\\d{3})+|\\d+)(?!\\d)', 'y');
+            const numRe = new RegExp(NUM, 'g');
+            const entries = [];
+            let idx = 0;
+            while (true) {
+                while (idx < t.length && /[\s,]/.test(t[idx])) idx++;
+                if (idx >= t.length) break;
+                re.lastIndex = idx;
+                const m = re.exec(t);
+                if (!m) return false;
+                const nums = m[1].match(numRe);
+                const amt = parseInt(m[3].replace(/,/g, ''), 10);
+                if (!nums || !nums.length || !(amt > 0)) return false;
+                entries.push({ nums, amt, isR: /^[Rr]$/.test(m[2]) });
+                idx = re.lastIndex;
+            }
+            if (!entries.length) return false;
+            entries.forEach(e => {
+                if (e.isR) addSingleWithR(e.nums, 0, e.amt);
+                else addSingleWithR(e.nums, e.amt, 0);
+            });
+            return true;
+        };
+
         const failedLines = [];
         const invalidReasons = [];
 
@@ -1039,6 +1072,9 @@ function getKhwayWithPairs3D(str) {
             if (!rawLine.trim()) continue;
             const normLine = normalize3DText(rawLine);
             if (!normLine || normLine.toLowerCase().includes('total') || normLine.includes('ဒိုင်ချုပ်')) continue;
+
+            // စာရင်းစာရွက်ပုံစံ (7,000 / 710, 802 - 3,600 / 266 R 3,250) ကို အရင်စမ်းမည်
+            if (parseListLine(rawLine)) continue;
 
             const segs = normLine.split(',').map(x => x.trim()).filter(Boolean);
             const badSegs = [];

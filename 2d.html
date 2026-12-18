@@ -5,7 +5,6 @@
     <title>2D လည်ဂျာ V.26.10.30 </title>
     <link rel="icon" href="https://i.ibb.co/6ckfFrqw/Gemini-Generated-Image-nlrzqsnlrzqsnlrz-1-1-1.png">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
-    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <style>
         /* Google Fonts ယူခြင်း (Padauk - Unicode, Roboto - English) */
@@ -70,6 +69,14 @@ body {
 /* ကျန်တာတွေ မူရင်းအတိုင်း */
         .log-item { border-bottom: 1px solid #f0f0f0; padding: 6px 8px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #333; }
         .log-item:hover { background: #f9f9f9; }
+        /* 🌙 ပေါက်ဂဏန်း Night-light (History) */
+        @keyframes logGlow {
+            from { box-shadow: 0 0 4px 1px rgba(255,214,0,0.55), inset 0 0 6px rgba(255,214,0,0.35); }
+            to   { box-shadow: 0 0 14px 4px rgba(255,214,0,0.95), inset 0 0 12px rgba(255,214,0,0.6); }
+        }
+        .log-item.log-win { background: #fff8c4 !important; border-left: 4px solid #ff9800; font-weight: bold; animation: logGlow 1.2s ease-in-out infinite alternate; position: relative; z-index: 1; }
+        .log-item.log-win::after { content: attr(data-win); background: #ff9800; color: #fff; border-radius: 10px; padding: 1px 8px; font-size: 12px; margin-left: 6px; white-space: nowrap; }
+
         .btn-delete { color: #ff4444; border: none; background: #ffebee; cursor: pointer; font-size: 14px; font-weight: bold; width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
         .right-panel { width: 28%; display: flex; flex-direction: column; gap: 8px; height: 100%; }
         .user-info-box { background: white; padding: 10px 15px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); border: 1px solid #e0e0e0; flex-shrink: 0; }
@@ -886,6 +893,7 @@ input, textarea, select, .tab, .data-table td, .report-table td, .report-table t
                 <textarea id="rawInput" class="input-area" placeholder="စာရင်းသွင်းရန်..."></textarea>
                 <div style="display:flex; gap:5px; flex-wrap:wrap;">
                 <button class="btn-submit" onclick="processInput()" style="flex:1; min-width:90px;">Submit</button>
+                <button type="button" onclick="previewInput()" style="background:#607d8b; color:white; border:none; border-radius:8px; padding:8px 12px; font-weight:bold; font-size:14px; cursor:pointer; flex-shrink:0;" title="မသွင်းခင် ဘယ်လိုဖြစ်မလဲ ကြိုကြည့်မည်">👁️ Preview</button>
                 <button id="btnAiParse" type="button" onclick="parseMessyTextWithAI()" style="background:#0ea5e9; color:white; border:none; border-radius:8px; padding:8px 12px; font-weight:bold; font-size:14px; cursor:pointer; flex-shrink:0;" title="AI Agent ဖြင့် ရှုပ်ထွေးသော စာရင်းခွဲမည်">🤖 AI</button>
                 <button id="btnAiSettings" type="button" onclick="configureAiWorkerUrl()" style="background:#475569; color:white; border:none; border-radius:8px; width:42px; min-height:40px; font-size:16px; cursor:pointer; flex-shrink:0; position:relative; z-index:2;" title="AI Worker URL ပြင်မည်">⚙️</button>
                 <button onclick="document.getElementById('scanInput').click()" style="background:#8e44ad; color:white; border:none; border-radius:8px; width:50px; font-size:20px; cursor:pointer; flex-shrink:0;">📷 scan</button>
@@ -1394,7 +1402,11 @@ if (!settings.customLimits) settings.customLimits = {};
             none; cursor:pointer; border-radius:4px;">🗑️ ရွေးထားတာဖျက်မည်</button>
             </div>` + customers[activeIndex].history.slice().reverse().map((h, i) => {
                 let actualIndex = customers[activeIndex].history.length - 1 - i;
-                return `<div class="log-item"><input type="checkbox" class="row-checkbox" data-index="${actualIndex}"><span style="flex:1; margin-left:8px; font-family:monospace;">${h.text}</span><button class="btn-delete" onclick="deleteLine(${h.id})">×</button></div>`;
+                let _w = String(win || '').trim(); if (/^\d$/.test(_w)) _w = '0' + _w;
+                let _winAmt = (_w.length === 2) ? customers[activeIndex].data.reduce((t, d) => (d.id === h.id && String(d.num) === _w) ? t + d.amt : t, 0) : 0;
+                let _winCls = _winAmt > 0 ? ' log-win' : '';
+                let _winAttr = _winAmt > 0 ? ` data-win="🎯 ${_w} · ${_winAmt.toLocaleString()}"` : '';
+                return `<div class="log-item${_winCls}"${_winAttr}><input type="checkbox" class="row-checkbox" data-index="${actualIndex}"><span style="flex:1; margin-left:8px; font-family:monospace;">${h.text}</span><button class="btn-delete" onclick="deleteLine(${h.id})">×</button></div>`;
             }).join('');
         } else { 
             rawLog.innerHTML = `<div style="padding:20px; text-align:center; color:#999;">စာရင်းချုပ်</div>`; 
@@ -1479,7 +1491,7 @@ if (!settings.customLimits) settings.customLimits = {};
     if (comInput) localStorage.setItem('savedPreLimitCom', comInput.value);
     if (toggleInput) localStorage.setItem('savedPreLimitToggle', toggleInput.checked);
 
-    const odds = 80; 
+    const odds = (typeof settings !== 'undefined' && Number(settings.odds)) ? Number(settings.odds) : 80; 
     const totals = getOriginalTotals(); 
     let totalAccepted = 0;
     
@@ -1523,7 +1535,7 @@ if (!settings.customLimits) settings.customLimits = {};
     let preComPercent = parseFloat(preComInput?.value) || 0;
     
     // Win Odds (ပေါက်ကြေး - ပုံမှန် 80)
-    const odds = 80; 
+    const odds = (typeof settings !== 'undefined' && Number(settings.odds)) ? Number(settings.odds) : 80; 
 
     let cutMode = modeSelect ? modeSelect.value : 'normal';
     let totals = getOriginalTotals(); 
@@ -1876,7 +1888,7 @@ if (!settings.customLimits) settings.customLimits = {};
 }
 // ဖျက်တဲ့ Function လေးပါ ထပ်ထည့်ပေးထားပါတယ်
   function deleteArchiveItem(originalIndex) {
-    if(confirm("ဖျက်မှာ သေချာလား?")) {
+    CustomConfirm.show("ဖျက်မှာ သေချာလား?", function() {
         let archives = JSON.parse(localStorage.getItem('myLedgerDB')) || [];
         // reverse လုပ်ပြီး ပြထားတာမို့ ပြန်ဖျက်ရင် တွက်ရခက်လို့ index အမှန်ကို ရှာဖျက်မယ်
         let realIndex = archives.length - 1 - originalIndex;
@@ -1885,7 +1897,7 @@ if (!settings.customLimits) settings.customLimits = {};
         localStorage.setItem('myLedgerDB', JSON.stringify(archives));
         
         openArchiveModal(); // ချက်ချင်း update ဖြစ်အောင် ပြန်ခေါ်မယ်
-    }
+    });
 }
     // (၄) ဖျက်မည် (Delete)
   function deleteArchive(id) {
@@ -2151,6 +2163,30 @@ function copySplitOverLimitText() {
     CustomConfirm.show("✅ Split စာရင်းကို အပိုင်း (၁) နှင့် (၂) အဖြစ် R ပုံစံဖြင့် Copy ကူးပြီးပါပြီ!");
 }
 
+
+  // 👁️ Preview: စာရင်းမသွင်းခင် ဘယ်ဂဏန်း၊ ဘယ်လောက်ဖြစ်မလဲ ကြိုကြည့်ရန် (ဘာမှ မသိမ်းပါ)
+  function previewInput() {
+    const field = $('rawInput');
+    if (!field || !field.value.trim() || activeIndex === -1) return;
+    const original = field.value;
+    window._previewMode = true; window._previewResults = []; window._previewInvalid = [];
+    try { processInput(); } catch (e) { console.error(e); }
+    window._previewMode = false;
+    field.value = original;
+    const res = window._previewResults || [];
+    let grand = 0;
+    let msg = res.map(r => {
+        let t = r.matches.reduce((a, m) => a + m.amt, 0); grand += t;
+        let nums = r.matches.length <= 12 ? r.matches.map(m => m.num + '=' + m.amt).join(' ') : r.matches.length + ' ကွက်';
+        return `• ${r.line}\n   → ${nums} | စုစုပေါင်း ${t.toLocaleString()}`;
+    }).join('\n');
+    if (res.length) msg += `\n\n💰 စုစုပေါင်း: ${grand.toLocaleString()}`;
+    if (window._previewInvalid && window._previewInvalid.length) {
+        msg += `\n\n⚠️ မှားနေသောစာရင်း:\n` + window._previewInvalid.map(r => '• ' + r).join('\n');
+    }
+    CustomConfirm.show('👁️ Preview (မသိမ်းရသေးပါ)\n\n' + (msg || 'စာရင်းမရှိပါ'));
+  }
+
   function processInput() {
     const field = $('rawInput'); 
     if (!field.value.trim() || activeIndex === -1) return;
@@ -2286,8 +2322,10 @@ function copySplitOverLimitText() {
                 else {
                     let hasShortcut = /[a-z\u1000-\u109f]+/i.test(trim); 
                     let isR = /r|အာ/i.test(trim) && !/bro/i.test(trim);
+                    let hasCmdOther = /[a-z\u1000-\u109f]/i.test(trim.replace(/r|အာ/gi, ''));
 
-                    if (hasShortcut && !isR) { 
+                    if (isR && hasCmdOther) { matches = []; }
+                    else if (hasShortcut && !isR) { 
                         processStandardCommands(trim, matches); 
                     } 
                     else {
@@ -2310,7 +2348,7 @@ function copySplitOverLimitText() {
                             let hasBadNum = false;
                             expandedNums.forEach(n => { 
                                 let fN = n.padStart(2, '0');
-                                if (fN.length !== 2) { hasBadNum = true; return; }
+                                if (n.length !== 2) { hasBadNum = true; return; }
                                 let revN = fN[1] + fN[0];
                                 if (fN === revN) { 
                                     let finalAmt = (typeof settings !== 'undefined' && settings.doublePair) ? (sA + rA) : sA; 
@@ -2336,7 +2374,7 @@ function copySplitOverLimitText() {
                                 let hasBadNum = false;
                                 tempNums.forEach(n => { 
                                     let fN = n.padStart(2, '0'); 
-                                    if (fN.length === 2) matches.push({ num: fN, amt: amt });
+                                    if (n.length === 2) matches.push({ num: fN, amt: amt });
                                     else hasBadNum = true;
                                 });
                                 if (hasBadNum) matches = [];
@@ -2347,29 +2385,22 @@ function copySplitOverLimitText() {
             } 
 
             if (matches.length > 0) {
-                let bigAmountItem = matches.find(m => m.amt >= WARNING_LIMIT);
-                let allowAdd = true; 
-                if (bigAmountItem) {
-                    allowAdd = confirm(`⚠️ သတိပေးချက်!\n\nသွင်းငွေပမာဏ (${bigAmountItem.amt}) သည် သတ်မှတ်ချက် (${WARNING_LIMIT}) ထက် များနေပါသည်။\n\nဆက်သွင်းမှာ သေချာပါသလား?`);
-                }
-                if (allowAdd) {
+                if (window._previewMode) { window._previewResults.push({ line: rawLine.trim(), matches: matches.slice() }); return 'ok'; }
+                const _ci = activeIndex;
+                const _commit = () => {
+                    if (!customers[_ci]) return;
                     matches.forEach(m => {
-                        customers[activeIndex].data.push({ 
-                            id: id, 
-                            num: m.num, 
-                            amt: m.amt, 
-                            date: todayDate 
-                        });
-                    }); 
-                    
-                    customers[activeIndex].history.push({ 
-                        id: id, 
-                        text: trim,
-                        date: todayDate
-                    }); 
-                    
-                    saveToStorage(); 
-                    renderAll(); 
+                        customers[_ci].data.push({ id: id, num: m.num, amt: m.amt, date: todayDate });
+                    });
+                    customers[_ci].history.push({ id: id, text: trim, date: todayDate });
+                    saveToStorage();
+                    renderAll();
+                };
+                let bigAmountItem = matches.find(m => m.amt >= WARNING_LIMIT);
+                if (bigAmountItem) {
+                    CustomConfirm.show(`⚠️ သတိပေးချက်!\n\nသွင်းငွေပမာဏ (${bigAmountItem.amt}) သည် သတ်မှတ်ချက် (${WARNING_LIMIT}) ထက် များနေပါသည်။\n\nဆက်သွင်းမှာ သေချာပါသလား?`, _commit);
+                } else {
+                    _commit();
                 }
                 return 'ok';
             }
@@ -2377,7 +2408,7 @@ function copySplitOverLimitText() {
         };
 
         // 🔍 စာရင်းထပ်နေခြင်း ရှိမရှိ စစ်ဆေးခြင်း
-        if (customers[activeIndex] && customers[activeIndex].history) {
+        if (!window._previewMode && customers[activeIndex] && customers[activeIndex].history) {
             let isAlreadyEntered = customers[activeIndex].history.some(h => h.text === trim && h.date === todayDate);
             
             if (isAlreadyEntered) {
@@ -2398,10 +2429,15 @@ function copySplitOverLimitText() {
             failedLines.push(rawLine);
             let reason = !/\d/.test(trim)
                 ? 'ဂဏန်းနှင့် ငွေပမာဏ မပါဝင်ပါ'
+                : (/r|အာ/.test(trim) && /[a-z\u1000-\u109f]/.test(trim.replace(/bro/g, '').replace(/r|အာ/g, '')))
+                ? 'command (p, kp, b ...) နှင့် r ကို တစ်ကြောင်းတည်း ရောရေး၍ မရပါ - သီးခြားစီခွဲရေးပါ'
+                : /(^|\s)\d(?=\s|$|r)/.test(trim)
+                ? 'ဂဏန်းတစ်လုံးတည်းကို ၂လုံးပေါင်း (ဥပမာ 05) ရေးပါ'
                 : 'ဂဏန်း သို့မဟုတ် ငွေပမာဏ ပုံစံမမှန်ပါ';
             invalidReasons.push(`"${rawLine.trim()}" (${reason})`);
         }
     } 
+    if (window._previewMode) { window._previewInvalid = invalidReasons.slice(); return; }
     if (failedLines.length > 0) {
         field.value = failedLines.join('\n');
         if (invalidReasons.length > 0) {
@@ -2490,7 +2526,7 @@ function copySplitOverLimitText() {
                     
                     if (cmd === 'h' || cmd === 'ထိပ်') globalNums.forEach(n => AL.forEach(x => addMatch(n + x, amt)));
                     else if (cmd === 't' || cmd === 'n' || cmd === 'နောက်') globalNums.forEach(n => AL.forEach(x => addMatch(x + n, amt)));
-                    else if (cmd === 'ht' || cmd === 'th' || cmd === 'ထိပ်နောက်') globalNums.forEach(n => { AL.forEach(x => addMatch(x + n, amt)); AL.forEach(x => addMatch(x + n, amt)); });
+                    else if (cmd === 'ht' || cmd === 'th' || cmd === 'ထိပ်နောက်') globalNums.forEach(n => { AL.forEach(x => { addMatch(n + x, amt); addMatch(x + n, amt); }); });
                     else if (cmd === 'p' || cmd === 'ပတ်') globalNums.forEach(n => AL.forEach(x => { addMatch(n + x, amt); if (n !== x) addMatch(x + n, amt); }));
                     
                         else if (cmd === 'k' || cmd === 'kp' || cmd === 'ခွေ') { 
@@ -4740,6 +4776,7 @@ function copySplitOverLimitText2() {
 // Custom Confirmation Helper Object (Updated Fix)
 // Custom Confirmation Helper Object (Fixed for Mobile & PC)
 const CustomConfirm = {
+    _queue: [],
     show(message, onYes) {
         const modal = document.getElementById('customConfirm');
         const msgEl = document.getElementById('confirmMessage');
@@ -4753,25 +4790,34 @@ const CustomConfirm = {
             return;
         }
 
+        // Modal ပွင့်နေဆဲဆိုရင် နောက်တစ်ခုကို တန်းစီထားမယ် (တစ်ခုက တစ်ခုကို မဖုံးအောင်)
+        if (modal.style.display === 'flex') {
+            this._queue.push([message, onYes]);
+            return;
+        }
+
         msgEl.innerText = message;
         modal.style.display = 'flex';
-        modal.style.zIndex = '999999'; // အပေါ်ဆုံးသို့ ရောက်စေရန်
+        modal.style.zIndex = '999999';
 
-        // ခလုတ်ဟောင်းများ၏ လုပ်ဆောင်ချက်များကို ရှင်းလင်းခြင်း
-        yesBtn.onclick = null;
-        noBtn.onclick = null;
+        const closeAndNext = () => {
+            // onYes ထဲက modal အသစ်ပွင့်သွားရင် (display flex) queue မထုတ်သေးဘူး
+            if (modal.style.display === 'flex') return;
+            const nxt = CustomConfirm._queue.shift();
+            if (nxt) CustomConfirm.show(nxt[0], nxt[1]);
+        };
 
-        // သေချာသည် (Yes) နှိပ်သည့်အခါ
         yesBtn.onclick = function() {
             modal.style.display = 'none';
             if (typeof onYes === 'function') {
-                onYes();
+                try { onYes(); } catch (e) { console.error(e); }
             }
+            closeAndNext();
         };
 
-        // မလုပ်ပါ (No) နှိပ်သည့်အခါ
         noBtn.onclick = function() {
             modal.style.display = 'none';
+            closeAndNext();
         };
     }
 };

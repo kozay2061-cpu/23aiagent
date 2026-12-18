@@ -152,6 +152,12 @@
         .history-list { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 5px; }
         .history-item { border-bottom: 1px solid #f1f1f1; padding: 8px 10px; cursor: pointer; font-size: 13px; white-space: pre-wrap; line-height: 1.4; transition: 0.2s; }
         .history-item:hover { background: #f8f9fa; }
+        @keyframes histGlow3D {
+            from { box-shadow: 0 0 4px 1px rgba(255,214,0,0.55), inset 0 0 6px rgba(255,214,0,0.35); }
+            to   { box-shadow: 0 0 14px 4px rgba(255,214,0,0.95), inset 0 0 12px rgba(255,214,0,0.6); }
+        }
+        .history-item.hist-win { background: #fff8c4; border-left: 5px solid #ff9800; font-weight: bold; animation: histGlow3D 1.2s ease-in-out infinite alternate; position: relative; z-index: 1; }
+        .history-item.hist-win::after { content: attr(data-win); display: block; margin-top: 4px; color: #e65100; font-size: 12px; }
         .history-item.selected { background-color: #ffcccc; border-left: 5px solid #c0392b; font-weight: bold; }
 
         /* Quick Amount Buttons Bar */
@@ -379,6 +385,7 @@
                 <button title="Paste Clipboard" class="btn-icon-action btn-paste" onclick="pasteClipboard()"><i class="fas fa-paste"></i></button>
             </div>
             <button id="enterBtn" onclick="processInput()">Enter</button>
+            <button type="button" onclick="preview3D()" style="background:#607d8b;color:#fff;border:none;border-radius:8px;padding:0 10px;font-weight:bold;cursor:pointer;" title="မသွင်းခင် ကြိုကြည့်မည်">👁️</button>
         </div>
         <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:6px;">
             <button id="btnAiParse3d" type="button" onclick="parseMessyTextWithAI3D()" style="flex:1; min-width:70px; height:36px; background:#0ea5e9; color:white; border:none; border-radius:6px; font-weight:bold; font-size:13px; cursor:pointer;" title="AI ဖြင့် 3D စာရင်းခွဲမည်">🤖 AI</button>
@@ -616,6 +623,7 @@
         });
   }
     // --- ==== LOGIC SECTION ==== ---
+    const BIG_AMOUNT_WARN_3D = 30000;
     const TRIPLE_NUMBERS = ['000','111','222','333','444','555','666','777','888','999'];
     let allLedgerData = {}, allHistoryBatches = {}, shortcuts = {}, customLimits = {};
     
@@ -841,6 +849,11 @@ function getKhwayWithPairs3D(str) {
         return out.length ? out : null;
     }
 
+    async function preview3D() {
+        window._preview3D = true;
+        try { await processInput(); } finally { window._preview3D = false; }
+    }
+
     async function processInput() {
         const activeU = [...customers, { name: TOTAL_CUSTOMER_NAME }][activeCustomerIndex];
         if (activeU.name === TOTAL_CUSTOMER_NAME) {
@@ -861,7 +874,7 @@ function getKhwayWithPairs3D(str) {
         const isDuplicateBatch = Object.values(existingBatches).some(
             b => b && b.inputText && b.inputText.trim().toLowerCase() === val.toLowerCase()
         );
-        if (isDuplicateBatch) {
+        if (isDuplicateBatch && !window._preview3D) {
             const userAccepted = await showCustomConfirm(
                 "စာရင်းထပ်နေပါသည်",
                 `ဤစာရင်းအမိန့် (${val}) ကို ယခင်က ထည့်သွင်းပြီးသား ဖြစ်ပါသည်။ ထပ်မံထည့်သွင်းမည်မှာ သေချာပါသလား?`
@@ -878,8 +891,7 @@ function getKhwayWithPairs3D(str) {
             if (strN.length < 3 && !strN.includes('*') && !strN.includes('_')) {
                 strN = strN.padStart(3, '0');
             }
-            if (!allLedgerData[customerName][strN]) allLedgerData[customerName][strN] = 0;
-            allLedgerData[customerName][strN] += a;
+            // ledger ထဲကို ချက်ချင်းမထည့်ဘဲ အရင်စုထားမယ် (Preview / ပမာဏကြီးသတိပေးချက်အတွက်)
             currentBatch.items.push({ num: strN, amt: a });
         };
 
@@ -1032,39 +1044,6 @@ function getKhwayWithPairs3D(str) {
             return false;
         };
 
-
-        // ===== စာရင်းစာရွက်ပုံစံ (List Format) =====
-        // ဥပမာ: "451 - 7,000" / "710, 802 - 3,600" / "266 R 3,250" / "227, 228 R 200"
-        // - ဂဏန်းများကို comma/space ဖြင့် ခြားနိုင်သည်၊ ငွေပမာဏတွင် 7,000 ကဲ့သို့ comma ပါနိုင်သည်
-        // - "-" = ဒဲ့ (ကိုယ်တိုင်သာ)၊ "R" = ရှေ့နောက်ပြောင်း (အကုန်လုံး) 
-        const parseListLine = (rawLine) => {
-            let t = cleanInput(String(rawLine || '')).replace(/[\u200B-\u200D\uFEFF]/g, '');
-            t = t.replace(/(?:အာ|@|©|®)/g, ' R ').replace(/[၊။]/g, ',');
-            const NUM = '(?:\\d{3}|\\d{2}\\*|\\d\\*\\d|\\*\\d{2})';
-            const re = new RegExp('((?:' + NUM + '[\\s,]*)+?)\\s*(-|–|—|[Rr])\\s*(\\d{1,3}(?:,\\d{3})+|\\d+)(?!\\d)', 'y');
-            const numRe = new RegExp(NUM, 'g');
-            const entries = [];
-            let idx = 0;
-            while (true) {
-                while (idx < t.length && /[\s,]/.test(t[idx])) idx++;
-                if (idx >= t.length) break;
-                re.lastIndex = idx;
-                const m = re.exec(t);
-                if (!m) return false;
-                const nums = m[1].match(numRe);
-                const amt = parseInt(m[3].replace(/,/g, ''), 10);
-                if (!nums || !nums.length || !(amt > 0)) return false;
-                entries.push({ nums, amt, isR: /^[Rr]$/.test(m[2]) });
-                idx = re.lastIndex;
-            }
-            if (!entries.length) return false;
-            entries.forEach(e => {
-                if (e.isR) addSingleWithR(e.nums, 0, e.amt);
-                else addSingleWithR(e.nums, e.amt, 0);
-            });
-            return true;
-        };
-
         const failedLines = [];
         const invalidReasons = [];
 
@@ -1072,9 +1051,6 @@ function getKhwayWithPairs3D(str) {
             if (!rawLine.trim()) continue;
             const normLine = normalize3DText(rawLine);
             if (!normLine || normLine.toLowerCase().includes('total') || normLine.includes('ဒိုင်ချုပ်')) continue;
-
-            // စာရင်းစာရွက်ပုံစံ (7,000 / 710, 802 - 3,600 / 266 R 3,250) ကို အရင်စမ်းမည်
-            if (parseListLine(rawLine)) continue;
 
             const segs = normLine.split(',').map(x => x.trim()).filter(Boolean);
             const badSegs = [];
@@ -1094,7 +1070,32 @@ function getKhwayWithPairs3D(str) {
             }
         }
 
+        // 👁️ Preview: ဘာမှမသိမ်းဘဲ ရလဒ်ကိုပဲ ပြမယ်
+        if (window._preview3D) {
+            const its = currentBatch.items;
+            const tot = its.reduce((a, b) => a + b.amt, 0);
+            let pm = its.length
+                ? `ထည့်မယ့်ကွက် ${its.length.toLocaleString()} ကွက် | စုစုပေါင်း ${tot.toLocaleString()}\n\n` +
+                  its.slice(0, 20).map(x => `${x.num} = ${x.amt.toLocaleString()}`).join('\n') +
+                  (its.length > 20 ? `\n... နောက်ထပ် ${its.length - 20} ကွက်` : '')
+                : 'ထည့်မယ့်စာရင်း မရှိပါ';
+            if (invalidReasons.length) pm += `\n\n⚠️ မှားနေသောစာရင်း:\n` + invalidReasons.map(r => `• ${r}`).join('\n');
+            await showCustomAlert('👁️ Preview (မသိမ်းရသေးပါ)', pm);
+            return;
+        }
+
         if (currentBatch.items.length > 0) {
+            // ပမာဏကြီးနေရင် သတိပေးမယ်
+            const bigItem = currentBatch.items.find(x => x.amt >= BIG_AMOUNT_WARN_3D);
+            if (bigItem) {
+                const okBig = await showCustomConfirm('⚠️ သတိပေးချက်',
+                    `သွင်းငွေပမာဏ (${bigItem.amt.toLocaleString()}) သည် သတ်မှတ်ချက် (${BIG_AMOUNT_WARN_3D.toLocaleString()}) ထက် များနေပါသည်။\n\nဆက်သွင်းမှာ သေချာပါသလား?`);
+                if (!okBig) return; // input ကို မဖျက်ဘဲ ချန်ထားမယ်
+            }
+            currentBatch.items.forEach(it => {
+                if (!allLedgerData[customerName][it.num]) allLedgerData[customerName][it.num] = 0;
+                allLedgerData[customerName][it.num] += it.amt;
+            });
             allHistoryBatches[customerName][currentBatch.id] = currentBatch;
             renderHistoryLog();
             loadGrid(currentStartDigit);
@@ -1115,7 +1116,7 @@ function getKhwayWithPairs3D(str) {
     }
 
     function cleanInput(str){ const m = {'၀':'0','၁':'1','၂':'2','၃':'3','၄':'4','၅':'5','၆':'6','၇':'7','၈':'8','၉':'9'}; return str.replace(/[၀-၉]/g, c => m[c]||c); }
-    function checkWin(){ if(document.getElementById('winInput').value.trim().length%3===0) loadGrid(currentStartDigit); }
+    function checkWin(){ if(document.getElementById('winInput').value.trim().length%3===0) { loadGrid(currentStartDigit); renderHistoryLog(); } }
     function toggleSidebar(){ document.getElementById('sidebar').classList.toggle('sidebar-active'); document.getElementById('overlay').style.display = document.getElementById('sidebar').classList.contains('sidebar-active') ? 'block' : 'none'; }
     function toggleRatio(){ const c = document.getElementById('globalRatioCheck'); c.checked = !c.checked; refreshCalculations(); }
     
@@ -1330,9 +1331,9 @@ function getKhwayWithPairs3D(str) {
         }
     }
 
-    function removeCustomer(i) { 
+    async function removeCustomer(i) { 
         if(customers.length <= 1) return; 
-        if(confirm("Customer ကို ဖျက်မှာ သေချာပါသလား?")){ 
+        if(await showCustomConfirm("Customer ဖျက်ရန်", "Customer ကို ဖျက်မှာ သေချာပါသလား?")){ 
             const n = customers[i].name; 
             customers.splice(i, 1); 
             delete allLedgerData[n]; 
@@ -1567,6 +1568,31 @@ function getKhwayWithPairs3D(str) {
         });
     }
 
+    // 🌙 Win ဂဏန်းနဲ့ ကိုက်တဲ့ batch ကို label ပြန်ပေးမယ် (ဒဲ့ / တွဒ် / တွဲ / နေရာ)
+    function winLabel3D(batch) {
+        const w = (document.getElementById('winInput') || {}).value;
+        const win = String(w || '').trim();
+        if (win.length !== 3 || !batch || !batch.items) return '';
+        const h = win[0], m = win[1], t = win[2];
+        const wi = parseInt(win, 10);
+        const twats = new Set([((wi - 1 + 1000) % 1000).toString().padStart(3, '0'), ((wi + 1) % 1000).toString().padStart(3, '0'), ...getPermutations(win).filter(p => p !== win)]);
+        const pairs = new Set([`${h}${m}_W`, `${h}${t}_W`, `${m}${t}_W`, `${m}${h}_W`, `${t}${h}_W`, `${t}${m}_W`]);
+        const posKeys = new Set([`${h}_H`, `${m}_M`, `${t}_T`]);
+        let d = 0, tw = 0, pr = 0, ps = 0;
+        batch.items.forEach(it => {
+            if (it.num === win) d += it.amt;
+            else if (twats.has(it.num)) tw += it.amt;
+            else if (pairs.has(it.num)) pr += it.amt;
+            else if (posKeys.has(it.num)) ps += it.amt;
+        });
+        const parts = [];
+        if (d) parts.push(`ဒဲ့ ${d.toLocaleString()}`);
+        if (tw) parts.push(`တွဒ် ${tw.toLocaleString()}`);
+        if (pr) parts.push(`တွဲ ${pr.toLocaleString()}`);
+        if (ps) parts.push(`နေရာ ${ps.toLocaleString()}`);
+        return parts.length ? `🎯 ${win} · ` + parts.join(' | ') : '';
+    }
+
     function renderHistoryLog() {
         const searchInput = document.getElementById('historySearch');
         const searchVal = searchInput ? searchInput.value.toLowerCase().trim() : ''; 
@@ -1590,6 +1616,8 @@ function getKhwayWithPairs3D(str) {
                 e.className = 'history-item'; 
                 e.textContent = inputText;    
                 e.setAttribute('data-batch-id', id); 
+                const _wl = winLabel3D(batch);
+                if (_wl) { e.classList.add('hist-win'); e.setAttribute('data-win', _wl); }
                 e.onclick = function() { this.classList.toggle('selected'); };
                 logContainer.appendChild(e);
             }
@@ -1656,7 +1684,7 @@ function getKhwayWithPairs3D(str) {
             closeShortcutModal(); 
         } 
     }
-    function deleteShortcut(k){ if(confirm("Delete shortcut?")){ delete shortcuts[k]; renderShortcutsUI(); saveData(); } }
+    async function deleteShortcut(k){ if(await showCustomConfirm("Shortcut ဖျက်ရန်", "Shortcut ကို ဖျက်မှာ သေချာပါသလား?")){ delete shortcuts[k]; renderShortcutsUI(); saveData(); } }
 
     async function clearAllData() {
         // 👈 မူရင်း confirm အစား Custom Modal ကို သုံးခြင်း
@@ -1783,16 +1811,16 @@ function getKhwayWithPairs3D(str) {
         historyModal.style.display = 'flex';
     }
 
-    function deleteSnapshot(id) {
-        if(!confirm("ဤမှတ်တမ်းကို ဖျက်ပစ်မည်မှာ သေချာပါသလား?")) return;
+    async function deleteSnapshot(id) {
+        if(!(await showCustomConfirm("မှတ်တမ်းဖျက်ရန်", "ဤမှတ်တမ်းကို ဖျက်ပစ်မည်မှာ သေချာပါသလား?"))) return;
         let backups = JSON.parse(localStorage.getItem('3dPro_Backups') || '[]');
         backups = backups.filter(b => b.id !== id);
         localStorage.setItem('3dPro_Backups', JSON.stringify(backups));
         viewHistory();
     }
 
-    function loadSnapshot(id) {
-        if(!confirm("⚠️ ဤမှတ်တမ်းဟောင်းကို ဖွင့်ပါက လက်ရှိ စာရင်းများ ပြောင်းလဲသွားပါမည်။")) return;
+    async function loadSnapshot(id) {
+        if(!(await showCustomConfirm("⚠️ မှတ်တမ်းဟောင်းဖွင့်ရန်", "ဤမှတ်တမ်းဟောင်းကို ဖွင့်ပါက လက်ရှိ စာရင်းများ ပြောင်းလဲသွားပါမည်။"))) return;
         let backups = JSON.parse(localStorage.getItem('3dPro_Backups') || '[]');
         let snapshot = backups.find(b => b.id === id);
         
